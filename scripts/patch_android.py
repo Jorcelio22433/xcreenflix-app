@@ -58,6 +58,7 @@ MANIFEST.write_text(manifest, encoding="utf-8")
 java = '''package com.xcreenflix;
 
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -129,28 +130,133 @@ public class MainActivity extends BridgeActivity {
             Intent intent = null;
             try {
                 intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                if (launchDownloader(intent)) return true;
                 intent.setComponent(null);
                 intent.setSelector(null);
                 startActivity(intent);
             } catch (Exception error) {
-                if (intent != null) {
-                    String fallback = intent.getStringExtra("browser_fallback_url");
-                    if (fallback != null && !fallback.isEmpty() && getBridge() != null && getBridge().getWebView() != null) {
-                        getBridge().getWebView().loadUrl(fallback);
-                    }
-                }
+                loadFallback(intent);
             }
             return true;
         }
-        if (url.startsWith("market://") || url.startsWith("vlc://")) {
+        if (url.startsWith("market://")) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
             } catch (ActivityNotFoundException ignored) {
-                // No matching store/player installed.
+                // No matching store installed.
+            }
+            return true;
+        }
+        if (url.startsWith("vlc://")) {
+            try {
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                intent.setPackage("org.videolan.vlc");
+                startActivity(intent);
+            } catch (ActivityNotFoundException ignored) {
+                // VLC is not installed.
             }
             return true;
         }
         return false;
+    }
+
+    private boolean launchDownloader(Intent parsed) {
+        String pkg = parsed.getPackage();
+        Uri data = parsed.getData();
+        if (pkg == null || data == null) return false;
+
+        String filename = firstNonEmpty(
+            parsed.getStringExtra("extra_filename"),
+            parsed.getStringExtra("com.android.extra.filename"),
+            parsed.getStringExtra("title")
+        );
+
+        if (pkg.startsWith("idm.internet.download.manager")) {
+            Intent direct = new Intent(Intent.ACTION_VIEW);
+            direct.setComponent(new ComponentName(pkg, "idm.internet.download.manager.Downloader"));
+            direct.setData(data);
+            direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            copyDownloadExtras(parsed, direct, filename);
+            try {
+                startActivity(direct);
+                return true;
+            } catch (Exception ignored) {
+                // Try the package-level intent below.
+            }
+
+            Intent fallback = new Intent(Intent.ACTION_VIEW, data);
+            fallback.setPackage(pkg);
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            copyDownloadExtras(parsed, fallback, filename);
+            try {
+                startActivity(fallback);
+                return true;
+            } catch (Exception ignored) {
+                loadFallback(parsed);
+                return true;
+            }
+        }
+
+        if ("com.dv.adm".equals(pkg) || "com.valo.t.adm".equals(pkg)) {
+            Intent direct = new Intent(Intent.ACTION_MAIN);
+            direct.setComponent(new ComponentName(pkg, "com.dv.get.AEditor"));
+            direct.setData(data);
+            direct.putExtra(Intent.EXTRA_TEXT, data.toString());
+            direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (filename != null) direct.putExtra("com.android.extra.filename", filename);
+            try {
+                startActivity(direct);
+                return true;
+            } catch (Exception ignored) {
+                // Try the package-level intent below.
+            }
+
+            Intent fallback = new Intent(Intent.ACTION_VIEW, data);
+            fallback.setPackage(pkg);
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            fallback.putExtra(Intent.EXTRA_TEXT, data.toString());
+            if (filename != null) fallback.putExtra("com.android.extra.filename", filename);
+            try {
+                startActivity(fallback);
+                return true;
+            } catch (Exception ignored) {
+                loadFallback(parsed);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void copyDownloadExtras(Intent from, Intent to, String filename) {
+        String[] keys = {
+            "extra_filename",
+            "extra_referer",
+            "extra_useragent",
+            "extra_cookies",
+            "com.android.extra.filename",
+            "title"
+        };
+        for (String key : keys) {
+            String value = from.getStringExtra(key);
+            if (value != null) to.putExtra(key, value);
+        }
+        if (filename != null) to.putExtra("extra_filename", filename);
+    }
+
+    private String firstNonEmpty(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isEmpty()) return value;
+        }
+        return null;
+    }
+
+    private void loadFallback(Intent intent) {
+        if (intent == null) return;
+        String fallback = intent.getStringExtra("browser_fallback_url");
+        if (fallback != null && !fallback.isEmpty() && getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().loadUrl(fallback);
+        }
     }
 
     private boolean hasInternet() {
