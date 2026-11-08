@@ -1,0 +1,110 @@
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "android/app/src/main/AndroidManifest.xml"
+MAIN_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreenflix/MainActivity.java"
+BUILD_GRADLE = ROOT / "android/app/build.gradle"
+
+SITE = "xcreenflix.vercel.app"
+SCHEME = "xcreenflix"
+
+manifest = MANIFEST.read_text(encoding="utf-8")
+
+if 'android:launchMode="singleTask"' not in manifest:
+    manifest = re.sub(
+        r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*?)(>)',
+        r'\1 android:launchMode="singleTask"\2',
+        manifest,
+        count=1,
+    )
+
+filters = f'''
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="{SITE}" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="{SCHEME}" />
+            </intent-filter>
+'''
+
+if f'android:host="{SITE}"' not in manifest:
+    manifest, n = re.subn(
+        r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*>)(.*?)(</activity>)',
+        lambda m: m.group(1) + m.group(2) + filters + m.group(3),
+        manifest,
+        count=1,
+        flags=re.S,
+    )
+    if n != 1:
+        raise SystemExit("MainActivity not found in AndroidManifest.xml")
+
+MANIFEST.write_text(manifest, encoding="utf-8")
+
+java = '''package com.xcreenflix;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        handleIntent(getIntent());
+    }
+
+    @Override
+    public void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIntent(intent);
+    }
+
+    private void handleIntent(Intent intent) {
+        if (intent == null || intent.getData() == null) return;
+
+        Uri data = intent.getData();
+        String url;
+
+        if ("xcreenflix".equals(data.getScheme())) {
+            String host = data.getHost();
+            String path = data.getPath();
+            StringBuilder target = new StringBuilder("https://xcreenflix.vercel.app");
+
+            if (host != null && !host.isEmpty()) target.append("/").append(host);
+            if (path != null && !path.isEmpty()) {
+                if (path.startsWith("/")) target.append(path);
+                else target.append("/").append(path);
+            }
+            if (data.getQuery() != null && !data.getQuery().isEmpty()) {
+                target.append("?").append(data.getQuery());
+            }
+            url = target.toString();
+        } else {
+            url = data.toString();
+        }
+
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().loadUrl(url);
+        }
+    }
+}
+'''
+MAIN_ACTIVITY.write_text(java, encoding="utf-8")
+
+gradle = BUILD_GRADLE.read_text(encoding="utf-8")
+gradle = re.sub(r"versionCode\s+1\b", "versionCode 2", gradle, count=1)
+gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.1"', gradle, count=1)
+BUILD_GRADLE.write_text(gradle, encoding="utf-8")
+
+print("patched manifest, MainActivity and build.gradle")

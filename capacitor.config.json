@@ -1,0 +1,16 @@
+{
+  "appId": "com.xcreenflix",
+  "appName": "XcreenFlix",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "backgroundColor": "#000000",
+  "server": {
+    "url": "https://xcreenflix.vercel.app",
+    "cleartext": false,
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}
