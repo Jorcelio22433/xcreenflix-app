@@ -109,6 +109,24 @@ public class MainActivity extends BridgeActivity {
         Uri data = intent.getData();
         String url;
 
+        if ("xcreenflix".equals(data.getScheme()) && "auth".equals(data.getHost())) {
+            String token = data.getQueryParameter("idToken");
+            String fragment = data.getFragment();
+            if ((token == null || token.isEmpty()) && fragment != null) {
+                for (String part : fragment.split("&")) {
+                    int i = part.indexOf('=');
+                    if (i > 0 && "xf_idtoken".equals(part.substring(0, i))) {
+                        token = part.substring(i + 1);
+                        break;
+                    }
+                }
+            }
+            if (token != null && !token.isEmpty()) {
+                getBridge().getWebView().loadUrl("https://xcreenflix.vercel.app/conta.html#xf_idtoken=" + Uri.encode(Uri.decode(token)));
+            }
+            return;
+        }
+
         if ("xcreenflix".equals(data.getScheme())) {
             String host = data.getHost();
             String path = data.getPath();
@@ -136,8 +154,8 @@ public class MainActivity extends BridgeActivity {
 MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
-gradle = re.sub(r"versionCode\s+1\b", "versionCode 4", gradle, count=1)
-gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.3"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+1\b", "versionCode 5", gradle, count=1)
+gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.4"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 print("patched manifest, MainActivity and build.gradle")

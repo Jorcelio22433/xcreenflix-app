@@ -1,6 +1,6 @@
 {
   "name": "xcreenflix-app",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "XcreenFlix Android shell",
   "scripts": {
@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
+    "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.6.0",
     "@capacitor/splash-screen": "^8.0.2"
   },
