@@ -57,6 +57,7 @@ MANIFEST.write_text(manifest, encoding="utf-8")
 
 java = '''package com.xcreenflix;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -64,8 +65,12 @@ import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
 
+import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
     @Override
@@ -74,6 +79,7 @@ public class MainActivity extends BridgeActivity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setCookie("https://xcreenflix.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
         CookieManager.getInstance().flush();
+        installExternalIntentHandler();
         if (hasInternet()) {
             handleIntent(getIntent());
         } else {
@@ -90,6 +96,61 @@ public class MainActivity extends BridgeActivity {
         } else {
             showOffline();
         }
+    }
+
+    private void installExternalIntentHandler() {
+        Bridge bridge = getBridge();
+        if (bridge == null) return;
+        WebView webView = bridge.getWebView();
+        if (webView == null) return;
+        webView.setWebViewClient(new BridgeWebViewClient(bridge) {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (openExternalIntent(request.getUrl().toString())) return true;
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (openExternalIntent(url)) return true;
+                Bridge current = getBridge();
+                return current != null && current.launchIntent(Uri.parse(url));
+            }
+        });
+    }
+
+    private boolean openExternalIntent(String url) {
+        if (url == null || url.isEmpty()) return false;
+        if (url.startsWith("xcreenflix://")) {
+            handleIntent(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            return true;
+        }
+        if (url.startsWith("intent://")) {
+            Intent intent = null;
+            try {
+                intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                intent.setComponent(null);
+                intent.setSelector(null);
+                startActivity(intent);
+            } catch (Exception error) {
+                if (intent != null) {
+                    String fallback = intent.getStringExtra("browser_fallback_url");
+                    if (fallback != null && !fallback.isEmpty() && getBridge() != null && getBridge().getWebView() != null) {
+                        getBridge().getWebView().loadUrl(fallback);
+                    }
+                }
+            }
+            return true;
+        }
+        if (url.startsWith("market://") || url.startsWith("vlc://")) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (ActivityNotFoundException ignored) {
+                // No matching store/player installed.
+            }
+            return true;
+        }
+        return false;
     }
 
     private boolean hasInternet() {
@@ -158,8 +219,8 @@ public class MainActivity extends BridgeActivity {
 MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
-gradle = re.sub(r"versionCode\s+1\b", "versionCode 7", gradle, count=1)
-gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.6"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+1\b", "versionCode 8", gradle, count=1)
+gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.7"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 print("patched manifest, MainActivity and build.gradle")
