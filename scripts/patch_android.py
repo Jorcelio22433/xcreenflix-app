@@ -172,11 +172,12 @@ public class MainActivity extends BridgeActivity {
         );
 
         if (pkg.startsWith("idm.internet.download.manager")) {
-            Intent direct = new Intent(Intent.ACTION_VIEW);
+            Intent direct = new Intent(parsed);
             direct.setComponent(new ComponentName(pkg, "idm.internet.download.manager.Downloader"));
-            direct.setData(data);
+            direct.setAction(Intent.ACTION_VIEW);
+            direct.setSelector(null);
             direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            copyDownloadExtras(parsed, direct, filename);
+            if (filename != null) direct.putExtra("extra_filename", filename);
             try {
                 startActivity(direct);
                 return true;
@@ -184,10 +185,13 @@ public class MainActivity extends BridgeActivity {
                 // Try the package-level intent below.
             }
 
-            Intent fallback = new Intent(Intent.ACTION_VIEW, data);
+            Intent fallback = new Intent(parsed);
+            fallback.setComponent(null);
             fallback.setPackage(pkg);
+            fallback.setAction(Intent.ACTION_VIEW);
+            fallback.setSelector(null);
             fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            copyDownloadExtras(parsed, fallback, filename);
+            if (filename != null) fallback.putExtra("extra_filename", filename);
             try {
                 startActivity(fallback);
                 return true;
@@ -198,11 +202,12 @@ public class MainActivity extends BridgeActivity {
         }
 
         if ("com.dv.adm".equals(pkg) || "com.valo.t.adm".equals(pkg)) {
-            Intent direct = new Intent(Intent.ACTION_MAIN);
+            Intent direct = new Intent(parsed);
             direct.setComponent(new ComponentName(pkg, "com.dv.get.AEditor"));
-            direct.setData(data);
-            direct.putExtra(Intent.EXTRA_TEXT, data.toString());
+            direct.setAction(Intent.ACTION_MAIN);
+            direct.setSelector(null);
             direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            direct.putExtra(Intent.EXTRA_TEXT, data.toString());
             if (filename != null) direct.putExtra("com.android.extra.filename", filename);
             try {
                 startActivity(direct);
@@ -211,8 +216,11 @@ public class MainActivity extends BridgeActivity {
                 // Try the package-level intent below.
             }
 
-            Intent fallback = new Intent(Intent.ACTION_VIEW, data);
+            Intent fallback = new Intent(parsed);
+            fallback.setComponent(null);
             fallback.setPackage(pkg);
+            fallback.setAction(Intent.ACTION_VIEW);
+            fallback.setSelector(null);
             fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             fallback.putExtra(Intent.EXTRA_TEXT, data.toString());
             if (filename != null) fallback.putExtra("com.android.extra.filename", filename);
@@ -226,22 +234,6 @@ public class MainActivity extends BridgeActivity {
         }
 
         return false;
-    }
-
-    private void copyDownloadExtras(Intent from, Intent to, String filename) {
-        String[] keys = {
-            "extra_filename",
-            "extra_referer",
-            "extra_useragent",
-            "extra_cookies",
-            "com.android.extra.filename",
-            "title"
-        };
-        for (String key : keys) {
-            String value = from.getStringExtra(key);
-            if (value != null) to.putExtra(key, value);
-        }
-        if (filename != null) to.putExtra("extra_filename", filename);
     }
 
     private String firstNonEmpty(String... values) {
