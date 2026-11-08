@@ -122,7 +122,7 @@ public class MainActivity extends BridgeActivity {
                 }
             }
             if (token != null && !token.isEmpty()) {
-                getBridge().getWebView().loadUrl("https://xcreenflix.vercel.app/conta.html#xf_idtoken=" + Uri.encode(Uri.decode(token)));
+                getBridge().getWebView().loadUrl("https://xcreenflix.vercel.app/app-login.html#xf_idtoken=" + Uri.encode(Uri.decode(token)));
             }
             return;
         }
