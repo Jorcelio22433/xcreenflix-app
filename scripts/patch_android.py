@@ -69,6 +69,8 @@ import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 
+import androidx.activity.OnBackPressedCallback;
+
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
@@ -81,6 +83,18 @@ public class MainActivity extends BridgeActivity {
         CookieManager.getInstance().setCookie("https://xcreenflix.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
         CookieManager.getInstance().flush();
         installExternalIntentHandler();
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                Bridge bridge = getBridge();
+                WebView webView = bridge != null ? bridge.getWebView() : null;
+                if (webView != null && webView.canGoBack()) {
+                    webView.goBack();
+                } else {
+                    finish();
+                }
+            }
+        });
         if (hasInternet()) {
             handleIntent(getIntent());
         } else {
