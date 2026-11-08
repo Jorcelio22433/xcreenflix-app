@@ -63,6 +63,7 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
+import android.webkit.CookieManager;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -70,6 +71,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setCookie("https://xcreenflix.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
+        CookieManager.getInstance().flush();
         if (hasInternet()) {
             handleIntent(getIntent());
         } else {
@@ -154,8 +158,8 @@ public class MainActivity extends BridgeActivity {
 MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
-gradle = re.sub(r"versionCode\s+1\b", "versionCode 6", gradle, count=1)
-gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.5"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+1\b", "versionCode 7", gradle, count=1)
+gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.6"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 print("patched manifest, MainActivity and build.gradle")
