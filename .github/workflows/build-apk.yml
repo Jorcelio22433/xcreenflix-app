@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,3 +50,12 @@ jobs:
           name: xcreenflix-release-unsigned
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Commit unsigned APK
+        run: |
+          cp android/app/build/outputs/apk/release/*.apk XcreenFlix-unsigned.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f XcreenFlix-unsigned.apk
+          git diff --cached --quiet || git commit -m "Add unsigned APK [skip ci]"
+          git push
