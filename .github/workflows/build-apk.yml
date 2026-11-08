@@ -37,6 +37,11 @@ jobs:
       - name: Sync web assets
         run: npx cap sync android
 
+      - name: Add splash image
+        run: |
+          mkdir -p android/app/src/main/res/drawable
+          cp resources/splash.png android/app/src/main/res/drawable/splash.png
+
       - name: Patch deep links and version
         run: python3 scripts/patch_android.py
 

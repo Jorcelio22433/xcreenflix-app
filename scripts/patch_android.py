@@ -103,8 +103,8 @@ public class MainActivity extends BridgeActivity {
 MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
-gradle = re.sub(r"versionCode\s+1\b", "versionCode 2", gradle, count=1)
-gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.1"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+1\b", "versionCode 3", gradle, count=1)
+gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.2"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 print("patched manifest, MainActivity and build.gradle")

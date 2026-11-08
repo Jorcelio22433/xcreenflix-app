@@ -12,5 +12,19 @@
   "android": {
     "allowMixedContent": false,
     "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 2200,
+      "launchAutoHide": true,
+      "backgroundColor": "#000000",
+      "androidSplashResourceName": "splash",
+      "androidScaleType": "CENTER_INSIDE",
+      "showSpinner": true,
+      "androidSpinnerStyle": "large",
+      "spinnerColor": "#E50914",
+      "splashFullScreen": true,
+      "splashImmersive": true
+    }
   }
 }
