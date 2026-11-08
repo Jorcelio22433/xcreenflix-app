@@ -12,6 +12,13 @@ SCHEME = "xcreenflix"
 
 manifest = MANIFEST.read_text(encoding="utf-8")
 
+if "android.permission.ACCESS_NETWORK_STATE" not in manifest:
+    manifest = manifest.replace(
+        "<application",
+        '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <application',
+        1,
+    )
+
 if 'android:launchMode="singleTask"' not in manifest:
     manifest = re.sub(
         r'(<activity\b[^>]*android:name="\.MainActivity"[^>]*?)(>)',
@@ -51,6 +58,9 @@ MANIFEST.write_text(manifest, encoding="utf-8")
 java = '''package com.xcreenflix;
 
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 
@@ -60,14 +70,37 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        handleIntent(getIntent());
+        if (hasInternet()) {
+            handleIntent(getIntent());
+        } else {
+            showOffline();
+        }
     }
 
     @Override
     public void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleIntent(intent);
+        if (hasInternet()) {
+            handleIntent(intent);
+        } else {
+            showOffline();
+        }
+    }
+
+    private boolean hasInternet() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (cm == null) return true;
+        Network network = cm.getActiveNetwork();
+        if (network == null) return false;
+        NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+        return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+    }
+
+    private void showOffline() {
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().loadUrl("https://localhost/offline.html");
+        }
     }
 
     private void handleIntent(Intent intent) {
@@ -103,8 +136,8 @@ public class MainActivity extends BridgeActivity {
 MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
-gradle = re.sub(r"versionCode\s+1\b", "versionCode 3", gradle, count=1)
-gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.2"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+1\b", "versionCode 4", gradle, count=1)
+gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.3"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 print("patched manifest, MainActivity and build.gradle")

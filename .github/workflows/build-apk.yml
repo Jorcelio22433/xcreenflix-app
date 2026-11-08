@@ -42,6 +42,14 @@ jobs:
           mkdir -p android/app/src/main/res/drawable
           cp resources/splash.png android/app/src/main/res/drawable/splash.png
 
+      - name: Add launcher icons
+        run: |
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp resources/icon.png android/app/src/main/res/mipmap-$d/ic_launcher.png
+            cp resources/icon.png android/app/src/main/res/mipmap-$d/ic_launcher_round.png
+            cp resources/icon-maskable.png android/app/src/main/res/mipmap-$d/ic_launcher_foreground.png
+          done
+
       - name: Patch deep links and version
         run: python3 scripts/patch_android.py
 
