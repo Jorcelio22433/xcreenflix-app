@@ -370,7 +370,7 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    private class NativeBridge {
+    public class NativeBridge {
         @JavascriptInterface
         public boolean isPlayerReady() {
             return BuildConfig.P2P_TOKEN != null && !BuildConfig.P2P_TOKEN.isEmpty();
