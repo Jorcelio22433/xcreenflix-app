@@ -55,6 +55,8 @@ jobs:
 
       - name: Build release APK
         working-directory: android
+        env:
+          P2P_TOKEN: ${{ secrets.P2P_TOKEN }}
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
 
       - name: Upload APK

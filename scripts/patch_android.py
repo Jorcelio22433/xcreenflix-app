@@ -5,7 +5,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "android/app/src/main/AndroidManifest.xml"
 MAIN_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreenflix/MainActivity.java"
+PLAYER_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreenflix/PlayerActivity.java"
 BUILD_GRADLE = ROOT / "android/app/build.gradle"
+SETTINGS_GRADLE = ROOT / "android/settings.gradle"
+PROGUARD = ROOT / "android/app/proguard-rules.pro"
 
 SITE = "xcreenflix.vercel.app"
 SCHEME = "xcreenflix"
@@ -53,6 +56,44 @@ if f'android:host="{SITE}"' not in manifest:
     if n != 1:
         raise SystemExit("MainActivity not found in AndroidManifest.xml")
 
+if "android.permission.ACCESS_WIFI_STATE" not in manifest:
+    manifest = manifest.replace(
+        "<application",
+        '<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <application',
+        1,
+    )
+
+if 'android:usesCleartextTraffic="true"' not in manifest:
+    if re.search(r'android:usesCleartextTraffic="[^"]*"', manifest):
+        manifest = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', manifest, count=1)
+    else:
+        manifest = manifest.replace(
+            "<application",
+            '<application\n        android:usesCleartextTraffic="true"',
+            1,
+        )
+
+if 'android:largeHeap="true"' not in manifest:
+    if re.search(r'android:largeHeap="[^"]*"', manifest):
+        manifest = re.sub(r'android:largeHeap="[^"]*"', 'android:largeHeap="true"', manifest, count=1)
+    else:
+        manifest = manifest.replace(
+            "<application",
+            '<application\n        android:largeHeap="true"',
+            1,
+        )
+
+player_activity = '''
+        <activity
+            android:name=".PlayerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+'''
+
+if 'android:name=".PlayerActivity"' not in manifest:
+    manifest = manifest.replace("</application>", player_activity + "    </application>", 1)
+
 MANIFEST.write_text(manifest, encoding="utf-8")
 
 java = '''package com.xcreenflix;
@@ -66,6 +107,7 @@ import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 
@@ -118,6 +160,7 @@ public class MainActivity extends BridgeActivity {
         if (bridge == null) return;
         WebView webView = bridge.getWebView();
         if (webView == null) return;
+        webView.addJavascriptInterface(new NativeBridge(), "XFNative");
         webView.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -326,13 +369,242 @@ public class MainActivity extends BridgeActivity {
             getBridge().getWebView().loadUrl(url);
         }
     }
+
+    private class NativeBridge {
+        @JavascriptInterface
+        public boolean isPlayerReady() {
+            return BuildConfig.P2P_TOKEN != null && !BuildConfig.P2P_TOKEN.isEmpty();
+        }
+
+        @JavascriptInterface
+        public void play(String url, String title, String rbSession) {
+            if (url == null || url.isEmpty()) return;
+            Intent intent = new Intent(MainActivity.this, PlayerActivity.class);
+            intent.putExtra("url", url);
+            intent.putExtra("title", title);
+            intent.putExtra("rbSession", rbSession);
+            runOnUiThread(() -> startActivity(intent));
+        }
+    }
 }
 '''
 MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 
+player = '''package com.xcreenflix;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.PlayerView;
+
+import com.p2pengine.sdk.P2pConfig;
+import com.p2pengine.sdk.P2pEngine;
+import com.p2pengine.sdk.TrackerZone;
+
+import java.util.HashMap;
+import java.util.Map;
+
+public class PlayerActivity extends Activity {
+    private static boolean p2pInitialized = false;
+    private ExoPlayer player;
+    private PlayerView playerView;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+
+        String url = getIntent().getStringExtra("url");
+        String title = getIntent().getStringExtra("title");
+        String rbSession = getIntent().getStringExtra("rbSession");
+        if (url == null || url.isEmpty()) {
+            finish();
+            return;
+        }
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+
+        playerView = new PlayerView(this);
+        playerView.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        playerView.setUseController(true);
+        root.addView(playerView);
+
+        if (title != null && !title.isEmpty()) {
+            TextView label = new TextView(this);
+            label.setText(title);
+            label.setTextColor(Color.WHITE);
+            label.setTextSize(16);
+            label.setGravity(Gravity.START);
+            label.setPadding(32, 32, 32, 32);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.gravity = Gravity.TOP;
+            root.addView(label, lp);
+        }
+        setContentView(root);
+
+        Map<String, String> headers = new HashMap<>();
+        headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
+        headers.put("Referer", "https://www.fctv33go.mom/");
+        if (rbSession != null && !rbSession.isEmpty()) headers.put("rb-session", rbSession);
+
+        String playUrl = url;
+        try {
+            if (BuildConfig.P2P_TOKEN != null && !BuildConfig.P2P_TOKEN.isEmpty()) {
+                initP2p();
+                P2pEngine engine = P2pEngine.getInstance();
+                if (engine != null) {
+                    if (!headers.isEmpty()) {
+                        try { engine.setHttpHeadersForHls(headers); } catch (Throwable ignored) {}
+                    }
+                    String parsed = engine.parseStreamUrl(url);
+                    if (parsed != null && !parsed.isEmpty()) playUrl = parsed;
+                }
+            }
+        } catch (Throwable ignored) {}
+
+        DefaultHttpDataSource.Factory dataSourceFactory = new DefaultHttpDataSource.Factory()
+                .setAllowCrossProtocolRedirects(true)
+                .setDefaultRequestProperties(headers);
+        player = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory))
+                .build();
+        playerView.setPlayer(player);
+        player.addListener(new Player.Listener() {
+            @Override
+            public void onPlayerError(PlaybackException error) {
+                Toast.makeText(PlayerActivity.this, "Nao foi possivel reproduzir. Usa o player oficial.", Toast.LENGTH_LONG).show();
+                finish();
+            }
+        });
+        player.setMediaItem(MediaItem.fromUri(playUrl));
+        player.prepare();
+        player.play();
+    }
+
+    private synchronized void initP2p() {
+        if (p2pInitialized) return;
+        try {
+            P2pConfig config = new P2pConfig.Builder().trackerZone(TrackerZone.Europe).build();
+            P2pEngine.init(getApplicationContext(), BuildConfig.P2P_TOKEN, config);
+            p2pInitialized = true;
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (player != null) player.pause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (player != null) {
+            player.release();
+            player = null;
+        }
+        if (playerView != null) {
+            playerView.setPlayer(null);
+            playerView = null;
+        }
+        super.onDestroy();
+    }
+}
+'''
+PLAYER_ACTIVITY.write_text(player, encoding="utf-8")
+
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
-gradle = re.sub(r"versionCode\s+1\b", "versionCode 8", gradle, count=1)
-gradle = re.sub(r'versionName\s+"1\.0"', 'versionName "1.7"', gradle, count=1)
+
+if "def p2pToken" not in gradle:
+    gradle = 'def p2pToken = System.getenv("P2P_TOKEN") ?: ""\n' + gradle
+
+if "buildConfig false" in gradle:
+    gradle = gradle.replace("buildConfig false", "buildConfig true", 1)
+elif "buildConfig true" not in gradle:
+    if "buildFeatures" in gradle:
+        gradle = re.sub(r'(buildFeatures\s*\{)', r'\1\n        buildConfig true', gradle, count=1)
+    else:
+        gradle = gradle.replace("android {", "android {\n    buildFeatures { buildConfig true }", 1)
+
+if 'buildConfigField "String", "P2P_TOKEN"' not in gradle:
+    gradle = re.sub(
+        r'(defaultConfig\s*\{)',
+        r'\1\n        buildConfigField "String", "P2P_TOKEN", "\\"${p2pToken}\\""',
+        gradle,
+        count=1,
+    )
+
+deps = '''
+    implementation "androidx.media3:media3-exoplayer:1.4.1"
+    implementation "androidx.media3:media3-exoplayer-hls:1.4.1"
+    implementation "androidx.media3:media3-ui:1.4.1"
+    implementation "com.swarmcloud:p2p_engine:latest.release"
+    implementation "com.swarmcloud:datachannel_native:latest.release"
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+    implementation "com.google.code.gson:gson:2.11.0"
+    implementation "com.orhanobut:logger:2.2.0"
+'''
+
+if "com.swarmcloud:p2p_engine" not in gradle:
+    gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
+
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 9", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
-print("patched manifest, MainActivity and build.gradle")
+if SETTINGS_GRADLE.exists():
+    settings = SETTINGS_GRADLE.read_text(encoding="utf-8")
+    if "maven.swarmcloud.net" not in settings:
+        if "dependencyResolutionManagement" in settings:
+            settings = re.sub(
+                r'(dependencyResolutionManagement\s*\{.*?repositories\s*\{)',
+                r'\1\n        maven { url "https://maven.swarmcloud.net/repository/maven-releases/" }',
+                settings,
+                count=1,
+                flags=re.S,
+            )
+        else:
+            settings = settings.replace(
+                "repositories {",
+                'repositories {\n        maven { url "https://maven.swarmcloud.net/repository/maven-releases/" }',
+                1,
+            )
+        SETTINGS_GRADLE.write_text(settings, encoding="utf-8")
+
+if PROGUARD.exists():
+    rules = PROGUARD.read_text(encoding="utf-8")
+else:
+    rules = ""
+
+if "com.p2pengine" not in rules:
+    rules += """
+-dontwarn com.p2pengine.**
+-keep class com.p2pengine.**{*;}
+-keep interface com.p2pengine.**{*;}
+-keep class com.cdnbye.libdc.**{*;}
+-keep interface com.cdnbye.libdc.**{*;}
+-keep class com.snapchat.djinni.**{*;}
+"""
+    PROGUARD.write_text(rules, encoding="utf-8")
+
+print("patched manifest, MainActivity, PlayerActivity and build.gradle")
