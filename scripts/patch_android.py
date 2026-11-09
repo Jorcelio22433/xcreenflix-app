@@ -413,9 +413,9 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 
-import com.p2pengine.sdk.P2pConfig;
+import com.p2pengine.core.p2p.P2pConfig;
+import com.p2pengine.core.tracking.TrackerZone;
 import com.p2pengine.sdk.P2pEngine;
-import com.p2pengine.sdk.TrackerZone;
 
 import java.util.HashMap;
 import java.util.Map;
