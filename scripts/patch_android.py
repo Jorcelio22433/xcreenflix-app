@@ -373,16 +373,17 @@ public class MainActivity extends BridgeActivity {
     public class NativeBridge {
         @JavascriptInterface
         public boolean isPlayerReady() {
-            return BuildConfig.P2P_TOKEN != null && !BuildConfig.P2P_TOKEN.isEmpty();
+            return true;
         }
 
         @JavascriptInterface
-        public void play(String url, String title, String rbSession) {
+        public void play(String url, String title, String rbSession, String p2pToken) {
             if (url == null || url.isEmpty()) return;
             Intent intent = new Intent(MainActivity.this, PlayerActivity.class);
             intent.putExtra("url", url);
             intent.putExtra("title", title);
             intent.putExtra("rbSession", rbSession);
+            intent.putExtra("p2pToken", p2pToken);
             runOnUiThread(() -> startActivity(intent));
         }
     }
@@ -437,6 +438,8 @@ public class PlayerActivity extends Activity {
         String url = getIntent().getStringExtra("url");
         String title = getIntent().getStringExtra("title");
         String rbSession = getIntent().getStringExtra("rbSession");
+        String p2pToken = getIntent().getStringExtra("p2pToken");
+        if (p2pToken == null || p2pToken.isEmpty()) p2pToken = BuildConfig.P2P_TOKEN;
         if (url == null || url.isEmpty()) {
             finish();
             return;
@@ -470,8 +473,8 @@ public class PlayerActivity extends Activity {
 
         String playUrl = url;
         try {
-            if (BuildConfig.P2P_TOKEN != null && !BuildConfig.P2P_TOKEN.isEmpty()) {
-                initP2p();
+            if (p2pToken != null && !p2pToken.isEmpty()) {
+                initP2p(p2pToken);
                 P2pEngine engine = P2pEngine.getInstance();
                 if (engine != null) {
                     if (!headers.isEmpty()) {
@@ -502,11 +505,11 @@ public class PlayerActivity extends Activity {
         player.play();
     }
 
-    private synchronized void initP2p() {
+    private synchronized void initP2p(String token) {
         if (p2pInitialized) return;
         try {
             P2pConfig config = new P2pConfig.Builder().trackerZone(TrackerZone.Europe).build();
-            P2pEngine.init(getApplicationContext(), BuildConfig.P2P_TOKEN, config);
+            P2pEngine.init(getApplicationContext(), token, config);
             p2pInitialized = true;
         } catch (Throwable ignored) {}
     }
