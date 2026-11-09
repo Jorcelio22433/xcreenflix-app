@@ -561,6 +561,7 @@ deps = '''
     implementation "com.swarmcloud:p2p_engine:latest.release"
     implementation "com.swarmcloud:datachannel_native:latest.release"
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
     implementation "com.google.code.gson:gson:2.11.0"
     implementation "com.orhanobut:logger:2.2.0"
 '''
