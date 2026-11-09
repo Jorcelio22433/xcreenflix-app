@@ -7,6 +7,7 @@ MANIFEST = ROOT / "android/app/src/main/AndroidManifest.xml"
 MAIN_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreenflix/MainActivity.java"
 PLAYER_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreenflix/PlayerActivity.java"
 BUILD_GRADLE = ROOT / "android/app/build.gradle"
+ROOT_BUILD_GRADLE = ROOT / "android/build.gradle"
 SETTINGS_GRADLE = ROOT / "android/settings.gradle"
 PROGUARD = ROOT / "android/app/proguard-rules.pro"
 
@@ -576,6 +577,18 @@ gradle = re.sub(r"versionCode\s+\d+", "versionCode 9", gradle, count=1)
 gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
+if ROOT_BUILD_GRADLE.exists():
+    root_gradle = ROOT_BUILD_GRADLE.read_text(encoding="utf-8")
+    if "maven.swarmcloud.net" not in root_gradle:
+        root_gradle = re.sub(
+            r'(allprojects\s*\{\s*repositories\s*\{)',
+            r'\1\n        maven { url "https://maven.swarmcloud.net/repository/maven-releases/" }',
+            root_gradle,
+            count=1,
+            flags=re.S,
+        )
+        ROOT_BUILD_GRADLE.write_text(root_gradle, encoding="utf-8")
+
 if SETTINGS_GRADLE.exists():
     settings = SETTINGS_GRADLE.read_text(encoding="utf-8")
     if "maven.swarmcloud.net" not in settings:
@@ -587,13 +600,7 @@ if SETTINGS_GRADLE.exists():
                 count=1,
                 flags=re.S,
             )
-        else:
-            settings = settings.replace(
-                "repositories {",
-                'repositories {\n        maven { url "https://maven.swarmcloud.net/repository/maven-releases/" }',
-                1,
-            )
-        SETTINGS_GRADLE.write_text(settings, encoding="utf-8")
+            SETTINGS_GRADLE.write_text(settings, encoding="utf-8")
 
 if PROGUARD.exists():
     rules = PROGUARD.read_text(encoding="utf-8")
