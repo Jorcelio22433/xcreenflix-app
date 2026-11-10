@@ -423,11 +423,17 @@ import com.p2pengine.sdk.P2pEngine;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+
+import okhttp3.Interceptor;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 
 public class PlayerActivity extends Activity {
     private static boolean p2pInitialized = false;
@@ -451,6 +457,8 @@ public class PlayerActivity extends Activity {
         String[] announces = null;
         List<String> signalsMain = new ArrayList<>();
         List<String> signalsBackup = new ArrayList<>();
+        Map<String, String> cfgHeaders = new HashMap<>();
+        List<String> blackDomains = new ArrayList<>();
         if (p2pConfigJson != null && !p2pConfigJson.isEmpty()) {
             try {
                 JSONObject cfg = new JSONObject(p2pConfigJson);
@@ -464,6 +472,17 @@ public class PlayerActivity extends Activity {
                 if (m != null) for (int i = 0; i < m.length(); i++) signalsMain.add(m.optString(i));
                 JSONArray b = cfg.optJSONArray("backup");
                 if (b != null) for (int i = 0; i < b.length(); i++) signalsBackup.add(b.optString(i));
+                JSONObject h = cfg.optJSONObject("headers");
+                if (h != null) {
+                    java.util.Iterator<String> it = h.keys();
+                    while (it.hasNext()) {
+                        String key = it.next();
+                        String value = h.optString(key, "");
+                        if (key != null && !key.isEmpty() && value != null && !value.isEmpty()) cfgHeaders.put(key, value);
+                    }
+                }
+                JSONArray bd = cfg.optJSONArray("blackDomains");
+                if (bd != null) for (int i = 0; i < bd.length(); i++) blackDomains.add(bd.optString(i));
             } catch (Throwable ignored) {}
         }
         if (p2pToken == null || p2pToken.isEmpty()) p2pToken = BuildConfig.P2P_TOKEN;
@@ -495,13 +514,15 @@ public class PlayerActivity extends Activity {
 
         Map<String, String> headers = new HashMap<>();
         headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
-        headers.put("Referer", "https://www.fctv33go.mom/");
+        headers.put("Referer", "https://teagan01bp.mvksstick9uq6cprotection.cfd/");
+        headers.put("Origin", "https://teagan01bp.mvksstick9uq6cprotection.cfd");
+        if (cfgHeaders != null && !cfgHeaders.isEmpty()) headers.putAll(cfgHeaders);
         if (rbSession != null && !rbSession.isEmpty()) headers.put("rb-session", rbSession);
 
         String playUrl = url;
         try {
             if (p2pToken != null && !p2pToken.isEmpty()) {
-                initP2p(p2pToken, announces, signalsMain, signalsBackup);
+                initP2p(p2pToken, announces, signalsMain, signalsBackup, headers, blackDomains);
                 P2pEngine engine = P2pEngine.getInstance();
                 if (engine != null) {
                     if (!headers.isEmpty()) {
@@ -532,9 +553,46 @@ public class PlayerActivity extends Activity {
         player.play();
     }
 
-    private synchronized void initP2p(String token, String[] announces, List<String> signalsMain, List<String> signalsBackup) {
+    private synchronized void initP2p(String token, String[] announces, List<String> signalsMain, List<String> signalsBackup, Map<String, String> hlsHeaders, List<String> blackDomains) {
         if (p2pInitialized) return;
         try {
+            final Map<String, String> requestHeaders = new HashMap<>();
+            if (hlsHeaders != null) requestHeaders.putAll(hlsHeaders);
+            final List<String> bypassDomains = blackDomains != null ? blackDomains : new ArrayList<String>();
+            final HlsInterceptor hlsInterceptor = new HlsInterceptor() {
+                @Override
+                public boolean shouldBypassSegment(String url) {
+                    if (url != null) {
+                        for (String domain : bypassDomains) {
+                            if (domain != null && !domain.isEmpty() && url.contains(domain)) return true;
+                        }
+                    }
+                    return false;
+                }
+            };
+            OkHttpClient p2pClient = new OkHttpClient.Builder()
+                    .addInterceptor(new Interceptor() {
+                        @Override
+                        public Response intercept(Chain chain) throws IOException {
+                            Request.Builder rb = chain.request().newBuilder();
+                            for (Map.Entry<String, String> entry : requestHeaders.entrySet()) {
+                                if (entry.getKey() != null && entry.getValue() != null) {
+                                    rb.header(entry.getKey(), entry.getValue());
+                                }
+                            }
+                            Response response = chain.proceed(rb.build());
+                            String session = response.header("rb-session");
+                            if (session != null && !session.isEmpty() && !session.equals(requestHeaders.get("rb-session"))) {
+                                requestHeaders.put("rb-session", session);
+                                try {
+                                    P2pEngine engine = P2pEngine.getInstance();
+                                    if (engine != null) engine.setHttpHeadersForHls(requestHeaders);
+                                } catch (Throwable ignored) {}
+                            }
+                            return response;
+                        }
+                    })
+                    .build();
             P2pConfig.Builder builder = new P2pConfig.Builder()
                     .trackerZone(TrackerZone.HongKong)
                     .downloadTimeout(12000, TimeUnit.MILLISECONDS)
@@ -550,17 +608,18 @@ public class PlayerActivity extends Activity {
                     .logPersistent(false)
                     .geoIpPreflight(true)
                     .startFromSegmentOffset(0)
-                    .hlsInterceptor(new HlsInterceptor() {
-                        @Override
-                        public boolean shouldBypassSegment(String url) {
-                            return false;
-                        }
-                    });
+                    .httpHeadersForHls(requestHeaders)
+                    .okHttpClient(p2pClient)
+                    .hlsInterceptor(hlsInterceptor);
             if (announces != null && announces.length > 0) builder.announces(announces);
             if ((signalsMain != null && !signalsMain.isEmpty()) || (signalsBackup != null && !signalsBackup.isEmpty())) {
                 builder.signalsConfig(signalsMain, signalsBackup);
             }
-            P2pEngine.init(getApplicationContext(), token, builder.build());
+            P2pEngine engine = P2pEngine.init(getApplicationContext(), token, builder.build());
+            if (engine != null) {
+                engine.setHttpHeadersForHls(requestHeaders);
+                engine.setHlsInterceptor(hlsInterceptor);
+            }
             p2pInitialized = true;
         } catch (Throwable ignored) {}
     }
@@ -623,8 +682,8 @@ deps = '''
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 11", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.2"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 12", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.3"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
