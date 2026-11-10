@@ -474,6 +474,8 @@ public class PlayerActivity extends Activity {
     private List<String> backups = new ArrayList<>();
     private Map<String, String> headers = new HashMap<>();
     private int stage = 0;
+    private int backupIndex = -1;
+    private String directError = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -644,8 +646,21 @@ public class PlayerActivity extends Activity {
         releasePlayer();
         stage = next;
         if (next == 0) {
+            directError = "";
+            backupIndex = -1;
             setStatus("A ligar diretamente...");
             play(originalUrl, false);
+            return;
+        }
+        if (next == 2) {
+            if (backups != null && backupIndex + 1 < backups.size()) {
+                backupIndex++;
+                String backup = backups.get(backupIndex);
+                setStatus("A tentar alternativa " + (backupIndex + 1) + "/" + backups.size() + "...");
+                play(backup, false);
+                return;
+            }
+            startStage(1);
             return;
         }
         if (next == 1) {
@@ -661,11 +676,16 @@ public class PlayerActivity extends Activity {
                         return;
                     }
                 }
-                showError("P2P indisponivel.", null);
+                showError("P2P indisponivel." + directErrorSuffix(), null);
             } catch (Throwable error) {
-                showError("P2P indisponivel.", error);
+                showError("P2P indisponivel." + directErrorSuffix(), error);
             }
         }
+    }
+
+    private String directErrorSuffix() {
+        if (directError == null || directError.isEmpty()) return "";
+        return "\\n\\nErro direto:\\n" + directError;
     }
 
     private void play(String url, boolean p2p) {
@@ -689,9 +709,22 @@ public class PlayerActivity extends Activity {
                     }
                     setStatus("Falhou: " + error.getErrorCodeName());
                     if (stage == 0) {
-                        root.postDelayed(() -> startStage(1), 700);
+                        directError = detail;
+                        if (backups != null && !backups.isEmpty()) {
+                            setStatus("Direto falhou; a tentar alternativas...");
+                            root.postDelayed(() -> startStage(2), 300);
+                        } else {
+                            root.postDelayed(() -> startStage(1), 700);
+                        }
+                    } else if (stage == 2) {
+                        if (directError.isEmpty()) directError = detail;
+                        if (backups != null && backupIndex + 1 < backups.size()) {
+                            root.postDelayed(() -> startStage(2), 300);
+                        } else {
+                            root.postDelayed(() -> startStage(1), 700);
+                        }
                     } else {
-                        showError(detail, error);
+                        showError(detail + directErrorSuffix(), error);
                     }
                 }
             });
