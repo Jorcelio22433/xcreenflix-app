@@ -415,6 +415,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.ui.PlayerView;
 
+import com.p2pengine.core.hls.HlsInterceptor;
 import com.p2pengine.core.p2p.P2pConfig;
 import com.p2pengine.core.tracking.TrackerZone;
 import com.p2pengine.sdk.P2pEngine;
@@ -548,7 +549,13 @@ public class PlayerActivity extends Activity {
                     .useStrictHlsSegmentId(false)
                     .logPersistent(false)
                     .geoIpPreflight(true)
-                    .startFromSegmentOffset(0);
+                    .startFromSegmentOffset(0)
+                    .hlsInterceptor(new HlsInterceptor() {
+                        @Override
+                        public boolean shouldBypassSegment(String url) {
+                            return false;
+                        }
+                    });
             if (announces != null && announces.length > 0) builder.announces(announces);
             if ((signalsMain != null && !signalsMain.isEmpty()) || (signalsBackup != null && !signalsBackup.isEmpty())) {
                 builder.signalsConfig(signalsMain, signalsBackup);
@@ -616,8 +623,8 @@ deps = '''
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 10", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.1"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 11", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.2"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
