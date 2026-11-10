@@ -378,13 +378,13 @@ public class MainActivity extends BridgeActivity {
         }
 
         @JavascriptInterface
-        public void play(String url, String title, String rbSession, String p2pToken) {
+        public void play(String url, String title, String rbSession, String p2pConfig) {
             if (url == null || url.isEmpty()) return;
             Intent intent = new Intent(MainActivity.this, PlayerActivity.class);
             intent.putExtra("url", url);
             intent.putExtra("title", title);
             intent.putExtra("rbSession", rbSession);
-            intent.putExtra("p2pToken", p2pToken);
+            intent.putExtra("p2pConfig", p2pConfig);
             runOnUiThread(() -> startActivity(intent));
         }
     }
@@ -419,8 +419,14 @@ import com.p2pengine.core.p2p.P2pConfig;
 import com.p2pengine.core.tracking.TrackerZone;
 import com.p2pengine.sdk.P2pEngine;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 public class PlayerActivity extends Activity {
     private static boolean p2pInitialized = false;
@@ -439,7 +445,26 @@ public class PlayerActivity extends Activity {
         String url = getIntent().getStringExtra("url");
         String title = getIntent().getStringExtra("title");
         String rbSession = getIntent().getStringExtra("rbSession");
-        String p2pToken = getIntent().getStringExtra("p2pToken");
+        String p2pConfigJson = getIntent().getStringExtra("p2pConfig");
+        String p2pToken = "";
+        String[] announces = null;
+        List<String> signalsMain = new ArrayList<>();
+        List<String> signalsBackup = new ArrayList<>();
+        if (p2pConfigJson != null && !p2pConfigJson.isEmpty()) {
+            try {
+                JSONObject cfg = new JSONObject(p2pConfigJson);
+                p2pToken = cfg.optString("token", "");
+                JSONArray a = cfg.optJSONArray("announces");
+                if (a != null) {
+                    announces = new String[a.length()];
+                    for (int i = 0; i < a.length(); i++) announces[i] = a.optString(i);
+                }
+                JSONArray m = cfg.optJSONArray("main");
+                if (m != null) for (int i = 0; i < m.length(); i++) signalsMain.add(m.optString(i));
+                JSONArray b = cfg.optJSONArray("backup");
+                if (b != null) for (int i = 0; i < b.length(); i++) signalsBackup.add(b.optString(i));
+            } catch (Throwable ignored) {}
+        }
         if (p2pToken == null || p2pToken.isEmpty()) p2pToken = BuildConfig.P2P_TOKEN;
         if (url == null || url.isEmpty()) {
             finish();
@@ -475,7 +500,7 @@ public class PlayerActivity extends Activity {
         String playUrl = url;
         try {
             if (p2pToken != null && !p2pToken.isEmpty()) {
-                initP2p(p2pToken);
+                initP2p(p2pToken, announces, signalsMain, signalsBackup);
                 P2pEngine engine = P2pEngine.getInstance();
                 if (engine != null) {
                     if (!headers.isEmpty()) {
@@ -506,11 +531,29 @@ public class PlayerActivity extends Activity {
         player.play();
     }
 
-    private synchronized void initP2p(String token) {
+    private synchronized void initP2p(String token, String[] announces, List<String> signalsMain, List<String> signalsBackup) {
         if (p2pInitialized) return;
         try {
-            P2pConfig config = new P2pConfig.Builder().trackerZone(TrackerZone.Europe).build();
-            P2pEngine.init(getApplicationContext(), token, config);
+            P2pConfig.Builder builder = new P2pConfig.Builder()
+                    .trackerZone(TrackerZone.HongKong)
+                    .downloadTimeout(12000, TimeUnit.MILLISECONDS)
+                    .localPortHls(0)
+                    .localPortDash(0)
+                    .diskCacheLimit(2097152000L)
+                    .memoryCacheCountLimit(20)
+                    .p2pEnabled(true)
+                    .maxPeerConnections(20)
+                    .useHttpRange(true)
+                    .sharePlaylist(true)
+                    .useStrictHlsSegmentId(false)
+                    .logPersistent(false)
+                    .geoIpPreflight(true)
+                    .startFromSegmentOffset(0);
+            if (announces != null && announces.length > 0) builder.announces(announces);
+            if ((signalsMain != null && !signalsMain.isEmpty()) || (signalsBackup != null && !signalsBackup.isEmpty())) {
+                builder.signalsConfig(signalsMain, signalsBackup);
+            }
+            P2pEngine.init(getApplicationContext(), token, builder.build());
             p2pInitialized = true;
         } catch (Throwable ignored) {}
     }
@@ -573,8 +616,8 @@ deps = '''
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 9", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 10", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.1"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
