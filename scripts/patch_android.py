@@ -379,12 +379,19 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public void play(String url, String title, String rbSession, String p2pConfig) {
+            play2(url, title, rbSession, p2pConfig, "", "");
+        }
+
+        @JavascriptInterface
+        public void play2(String url, String title, String rbSession, String p2pConfig, String backupsJson, String officialUrl) {
             if (url == null || url.isEmpty()) return;
             Intent intent = new Intent(MainActivity.this, PlayerActivity.class);
             intent.putExtra("url", url);
             intent.putExtra("title", title);
             intent.putExtra("rbSession", rbSession);
             intent.putExtra("p2pConfig", p2pConfig);
+            intent.putExtra("backupsJson", backupsJson);
+            intent.putExtra("officialUrl", officialUrl);
             runOnUiThread(() -> startActivity(intent));
         }
     }
@@ -395,12 +402,22 @@ MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 player = '''package com.xcreenflix;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.method.ScrollingMovementMethod;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -424,6 +441,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -439,6 +458,22 @@ public class PlayerActivity extends Activity {
     private static boolean p2pInitialized = false;
     private ExoPlayer player;
     private PlayerView playerView;
+    private FrameLayout root;
+    private TextView statusView;
+    private LinearLayout errorPanel;
+    private TextView errorText;
+    private String originalUrl;
+    private String officialUrl;
+    private String rbSession;
+    private String p2pToken;
+    private String[] announces;
+    private List<String> signalsMain = new ArrayList<>();
+    private List<String> signalsBackup = new ArrayList<>();
+    private Map<String, String> cfgHeaders = new HashMap<>();
+    private List<String> blackDomains = new ArrayList<>();
+    private List<String> backups = new ArrayList<>();
+    private Map<String, String> headers = new HashMap<>();
+    private int stage = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -451,14 +486,21 @@ public class PlayerActivity extends Activity {
 
         String url = getIntent().getStringExtra("url");
         String title = getIntent().getStringExtra("title");
-        String rbSession = getIntent().getStringExtra("rbSession");
+        rbSession = getIntent().getStringExtra("rbSession");
         String p2pConfigJson = getIntent().getStringExtra("p2pConfig");
-        String p2pToken = "";
-        String[] announces = null;
-        List<String> signalsMain = new ArrayList<>();
-        List<String> signalsBackup = new ArrayList<>();
-        Map<String, String> cfgHeaders = new HashMap<>();
-        List<String> blackDomains = new ArrayList<>();
+        p2pToken = "";
+        announces = null;
+        officialUrl = getIntent().getStringExtra("officialUrl");
+        String backupsJson = getIntent().getStringExtra("backupsJson");
+        if (backupsJson != null && !backupsJson.isEmpty()) {
+            try {
+                JSONArray ba = new JSONArray(backupsJson);
+                for (int i = 0; i < ba.length(); i++) {
+                    String value = ba.optString(i, "");
+                    if (value != null && !value.isEmpty()) backups.add(value);
+                }
+            } catch (Throwable ignored) {}
+        }
         if (p2pConfigJson != null && !p2pConfigJson.isEmpty()) {
             try {
                 JSONObject cfg = new JSONObject(p2pConfigJson);
@@ -490,8 +532,9 @@ public class PlayerActivity extends Activity {
             finish();
             return;
         }
+        originalUrl = url;
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
         playerView = new PlayerView(this);
@@ -510,47 +553,182 @@ public class PlayerActivity extends Activity {
             lp.gravity = Gravity.TOP;
             root.addView(label, lp);
         }
+
+        statusView = new TextView(this);
+        statusView.setTextColor(Color.WHITE);
+        statusView.setTextSize(11);
+        statusView.setPadding(20, 12, 20, 12);
+        statusView.setBackgroundColor(0x99000000);
+        FrameLayout.LayoutParams statusLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        statusLp.gravity = Gravity.TOP | Gravity.END;
+        statusLp.topMargin = 24;
+        statusLp.rightMargin = 24;
+        root.addView(statusView, statusLp);
+
+        errorPanel = new LinearLayout(this);
+        errorPanel.setOrientation(LinearLayout.VERTICAL);
+        errorPanel.setPadding(36, 32, 36, 32);
+        GradientDrawable panelBg = new GradientDrawable();
+        panelBg.setColor(0xEE11161D);
+        panelBg.setCornerRadius(24);
+        errorPanel.setBackground(panelBg);
+        errorPanel.setVisibility(View.GONE);
+
+        TextView errorTitle = new TextView(this);
+        errorTitle.setText("Falha na reproducao");
+        errorTitle.setTextColor(Color.WHITE);
+        errorTitle.setTextSize(18);
+        errorTitle.setGravity(Gravity.CENTER);
+        errorPanel.addView(errorTitle);
+
+        errorText = new TextView(this);
+        errorText.setTextColor(0xFFD7DEE8);
+        errorText.setTextSize(12);
+        errorText.setPadding(0, 18, 0, 18);
+        errorText.setMovementMethod(new ScrollingMovementMethod());
+        errorPanel.addView(errorText);
+
+        Button retry = new Button(this);
+        retry.setText("Tentar de novo");
+        retry.setOnClickListener(v -> {
+            errorPanel.setVisibility(View.GONE);
+            startStage(0);
+        });
+        errorPanel.addView(retry);
+
+        Button official = new Button(this);
+        official.setText("Abrir player oficial");
+        official.setOnClickListener(v -> {
+            if (officialUrl != null && !officialUrl.isEmpty()) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(officialUrl)));
+                } catch (Throwable t) {
+                    Toast.makeText(this, "Nao foi possivel abrir o player oficial.", Toast.LENGTH_LONG).show();
+                }
+            } else {
+                Toast.makeText(this, "Player oficial indisponivel.", Toast.LENGTH_LONG).show();
+            }
+        });
+        errorPanel.addView(official);
+
+        Button close = new Button(this);
+        close.setText("Fechar");
+        close.setOnClickListener(v -> finish());
+        errorPanel.addView(close);
+
+        FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        panelLp.gravity = Gravity.CENTER;
+        panelLp.leftMargin = 48;
+        panelLp.rightMargin = 48;
+        root.addView(errorPanel, panelLp);
+
         setContentView(root);
 
-        Map<String, String> headers = new HashMap<>();
+        headers = new HashMap<>();
         headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
+        headers.put("Accept", "*/*");
+        headers.put("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8");
         headers.put("Referer", "https://teagan01bp.mvksstick9uq6cprotection.cfd/");
         headers.put("Origin", "https://teagan01bp.mvksstick9uq6cprotection.cfd");
         if (cfgHeaders != null && !cfgHeaders.isEmpty()) headers.putAll(cfgHeaders);
         if (rbSession != null && !rbSession.isEmpty()) headers.put("rb-session", rbSession);
-
-        String playUrl = url;
         try {
-            if (p2pToken != null && !p2pToken.isEmpty()) {
-                initP2p(p2pToken, announces, signalsMain, signalsBackup, headers, blackDomains);
-                P2pEngine engine = P2pEngine.getInstance();
-                if (engine != null) {
-                    if (!headers.isEmpty()) {
-                        try { engine.setHttpHeadersForHls(headers); } catch (Throwable ignored) {}
-                    }
-                    String parsed = engine.parseStreamUrl(url);
-                    if (parsed != null && !parsed.isEmpty()) playUrl = parsed;
-                }
-            }
+            String cookie = CookieManager.getInstance().getCookie(url);
+            if (cookie != null && !cookie.isEmpty()) headers.put("Cookie", cookie);
         } catch (Throwable ignored) {}
 
-        DefaultHttpDataSource.Factory dataSourceFactory = new DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setDefaultRequestProperties(headers);
-        player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory))
-                .build();
-        playerView.setPlayer(player);
-        player.addListener(new Player.Listener() {
-            @Override
-            public void onPlayerError(PlaybackException error) {
-                Toast.makeText(PlayerActivity.this, "Nao foi possivel reproduzir. Usa o player oficial.", Toast.LENGTH_LONG).show();
-                finish();
+        startStage(0);
+    }
+
+    private void startStage(int next) {
+        releasePlayer();
+        stage = next;
+        if (next == 0) {
+            setStatus("A ligar diretamente...");
+            play(originalUrl, false);
+            return;
+        }
+        if (next == 1) {
+            setStatus("A iniciar P2P...");
+            try {
+                if (p2pToken != null && !p2pToken.isEmpty()) {
+                    initP2p(p2pToken, announces, signalsMain, signalsBackup, headers, blackDomains);
+                    P2pEngine engine = P2pEngine.getInstance();
+                    String parsed = engine != null ? engine.parseStreamUrl(originalUrl) : null;
+                    if (parsed != null && !parsed.isEmpty() && !parsed.contains(":0/")) {
+                        setStatus("P2P: " + parsed);
+                        play(parsed, true);
+                        return;
+                    }
+                }
+                showError("P2P indisponivel.", null);
+            } catch (Throwable error) {
+                showError("P2P indisponivel.", error);
             }
-        });
-        player.setMediaItem(MediaItem.fromUri(playUrl));
-        player.prepare();
-        player.play();
+        }
+    }
+
+    private void play(String url, boolean p2p) {
+        try {
+            DefaultHttpDataSource.Factory dataSourceFactory = new DefaultHttpDataSource.Factory()
+                    .setAllowCrossProtocolRedirects(true)
+                    .setConnectTimeoutMs(15000)
+                    .setReadTimeoutMs(15000)
+                    .setDefaultRequestProperties(headers);
+            player = new ExoPlayer.Builder(this)
+                    .setMediaSourceFactory(new DefaultMediaSourceFactory(dataSourceFactory))
+                    .build();
+            playerView.setPlayer(player);
+            player.addListener(new Player.Listener() {
+                @Override
+                public void onPlayerError(PlaybackException error) {
+                    String detail = error.getErrorCodeName() + " (" + error.getErrorCode() + ")\n" + String.valueOf(error.getMessage());
+                    Throwable cause = error.getCause();
+                    if (cause != null) {
+                        detail += "\n" + cause.getClass().getSimpleName() + ": " + String.valueOf(cause.getMessage());
+                    }
+                    setStatus("Falhou: " + error.getErrorCodeName());
+                    if (stage == 0) {
+                        root.postDelayed(() -> startStage(1), 700);
+                    } else {
+                        showError(detail, error);
+                    }
+                }
+            });
+            player.setMediaItem(MediaItem.fromUri(url));
+            player.prepare();
+            player.play();
+        } catch (Throwable error) {
+            showError("Nao foi possivel iniciar o leitor.", error);
+        }
+    }
+
+    private void releasePlayer() {
+        if (player != null) {
+            player.release();
+            player = null;
+        }
+        if (playerView != null) playerView.setPlayer(null);
+    }
+
+    private void setStatus(String text) {
+        if (statusView == null) return;
+        statusView.setText(text);
+    }
+
+    private void showError(String message, Throwable error) {
+        if (errorPanel == null) {
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            return;
+        }
+        StringBuilder body = new StringBuilder(message == null ? "" : message);
+        if (error != null) {
+            StringWriter writer = new StringWriter();
+            error.printStackTrace(new PrintWriter(writer));
+            body.append("\n\n").append(writer.toString());
+        }
+        errorText.setText(body.toString());
+        errorPanel.setVisibility(View.VISIBLE);
     }
 
     private synchronized void initP2p(String token, String[] announces, List<String> signalsMain, List<String> signalsBackup, Map<String, String> hlsHeaders, List<String> blackDomains) {
@@ -682,8 +860,8 @@ deps = '''
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 12", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.3"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 13", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.4"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
