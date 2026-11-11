@@ -409,6 +409,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.text.method.ScrollingMovementMethod;
 import android.view.Gravity;
 import android.view.View;
@@ -443,11 +444,16 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
@@ -465,6 +471,7 @@ public class PlayerActivity extends Activity {
     private String originalUrl;
     private String officialUrl;
     private String rbSession;
+    private String iframeOrigin;
     private String p2pToken;
     private String[] announces;
     private List<String> signalsMain = new ArrayList<>();
@@ -507,6 +514,7 @@ public class PlayerActivity extends Activity {
             try {
                 JSONObject cfg = new JSONObject(p2pConfigJson);
                 p2pToken = cfg.optString("token", "");
+                iframeOrigin = cfg.optString("iframeOrigin", "");
                 JSONArray a = cfg.optJSONArray("announces");
                 if (a != null) {
                     announces = new String[a.length()];
@@ -534,7 +542,11 @@ public class PlayerActivity extends Activity {
             finish();
             return;
         }
-        originalUrl = url;
+        if (iframeOrigin == null || iframeOrigin.trim().isEmpty()) {
+            iframeOrigin = "https://jack01eo.m8ow6pride8nly2qearly.cfd";
+        }
+        iframeOrigin = iframeOrigin.trim().replaceAll("/+$", "");
+        originalUrl = signPlayUrl(url, rbSession);
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -630,9 +642,11 @@ public class PlayerActivity extends Activity {
         headers.put("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36");
         headers.put("Accept", "*/*");
         headers.put("Accept-Language", "pt-BR,pt;q=0.9,en;q=0.8");
-        headers.put("Referer", "https://teagan01bp.mvksstick9uq6cprotection.cfd/");
-        headers.put("Origin", "https://teagan01bp.mvksstick9uq6cprotection.cfd");
+        headers.put("Referer", iframeOrigin + "/");
+        headers.put("Origin", iframeOrigin);
         if (cfgHeaders != null && !cfgHeaders.isEmpty()) headers.putAll(cfgHeaders);
+        headers.put("Referer", iframeOrigin + "/");
+        headers.put("Origin", iframeOrigin);
         if (rbSession != null && !rbSession.isEmpty()) headers.put("rb-session", rbSession);
         try {
             String cookie = CookieManager.getInstance().getCookie(url);
@@ -640,6 +654,34 @@ public class PlayerActivity extends Activity {
         } catch (Throwable ignored) {}
 
         startStage(0);
+    }
+
+    private String signPlayUrl(String playUrl, String session) {
+        if (playUrl == null || playUrl.isEmpty() || session == null || session.isEmpty()) return playUrl;
+        if (playUrl.contains("/token-")) return playUrl;
+        try {
+            String host = Uri.parse(playUrl).getHost();
+            if (host == null || host.isEmpty()) return playUrl;
+            String token = "/token-" + encodeStreamTokenA(session) + "/";
+            return playUrl.replace("https://" + host, "https://" + host + token);
+        } catch (Throwable ignored) {
+            return playUrl;
+        }
+    }
+
+    private String encodeStreamTokenA(String value) {
+        try {
+            SecretKeySpec key = new SecretKeySpec("a7981cc9eb2f4d19dcfea57b101ecd89".getBytes(StandardCharsets.UTF_8), "AES");
+            IvParameterSpec iv = new IvParameterSpec("8017d3a8f1400d2f".getBytes(StandardCharsets.UTF_8));
+            Cipher cipher = Cipher.getInstance("AES/CTR/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, key, iv);
+            byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
+            String encoded = Base64.encodeToString(encrypted, Base64.DEFAULT);
+            encoded = encoded.replace("\n", "").replace("\r\n", "").replace("\r", "");
+            return Uri.encode(encoded) + "a";
+        } catch (Throwable error) {
+            return "";
+        }
     }
 
     private void startStage(int next) {
@@ -657,7 +699,7 @@ public class PlayerActivity extends Activity {
                 backupIndex++;
                 String backup = backups.get(backupIndex);
                 setStatus("A tentar alternativa " + (backupIndex + 1) + "/" + backups.size() + "...");
-                play(backup, false);
+                play(signPlayUrl(backup, rbSession), false);
                 return;
             }
             startStage(1);
