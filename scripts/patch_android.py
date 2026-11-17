@@ -64,6 +64,13 @@ if "android.permission.ACCESS_WIFI_STATE" not in manifest:
         1,
     )
 
+if "android.permission.REQUEST_INSTALL_PACKAGES" not in manifest:
+    manifest = manifest.replace(
+        "<application",
+        '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application',
+        1,
+    )
+
 if 'android:usesCleartextTraffic="true"' not in manifest:
     if re.search(r'android:usesCleartextTraffic="[^"]*"', manifest):
         manifest = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', manifest, count=1)
@@ -99,18 +106,24 @@ MANIFEST.write_text(manifest, encoding="utf-8")
 
 java = '''package com.xcreenflix;
 
+import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 
@@ -119,6 +132,8 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
+    private volatile boolean updateDownloading = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -133,9 +148,17 @@ public class MainActivity extends BridgeActivity {
                 WebView webView = bridge != null ? bridge.getWebView() : null;
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
-                } else {
-                    finish();
+                    return;
                 }
+                if (webView != null) {
+                    String url = webView.getUrl();
+                    String path = url != null ? Uri.parse(url).getPath() : null;
+                    if (path != null && !"/".equals(path) && !"/index.html".equals(path)) {
+                        webView.loadUrl("https://xcreenflix.vercel.app/index.html?app=1");
+                        return;
+                    }
+                }
+                finish();
             }
         });
         if (hasInternet()) {
@@ -153,6 +176,105 @@ public class MainActivity extends BridgeActivity {
             handleIntent(intent);
         } else {
             showOffline();
+        }
+    }
+
+    public boolean installApk(String url) {
+        if (updateDownloading) return false;
+        Uri parsed = Uri.parse(url == null ? "" : url);
+        if (!"https".equals(parsed.getScheme()) || !"xcreenflix.vercel.app".equals(parsed.getHost())) return false;
+        String path = parsed.getPath();
+        if (path == null || !path.endsWith(".apk")) return false;
+
+        DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        if (dm == null) return false;
+        try {
+            String file = "XcreenFlix-update-" + System.currentTimeMillis() + ".apk";
+            DownloadManager.Request request = new DownloadManager.Request(parsed)
+                .setTitle("Atualização do XcreenFlix")
+                .setDescription("A transferir o novo APK…")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, file);
+            long id = dm.enqueue(request);
+            updateDownloading = true;
+            watchUpdate(dm, id);
+            runOnUiThread(() -> Toast.makeText(this, "A transferir atualização…", Toast.LENGTH_SHORT).show());
+            return true;
+        } catch (Exception error) {
+            updateDownloading = false;
+            return false;
+        }
+    }
+
+    private void watchUpdate(DownloadManager dm, long id) {
+        new Thread(() -> {
+            int lastPct = -2;
+            for (int i = 0; i < 2400; i++) {
+                if (!updateDownloading) return;
+                try { Thread.sleep(500); } catch (InterruptedException stop) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+                Cursor cursor = null;
+                try {
+                    cursor = dm.query(new DownloadManager.Query().setFilterById(id));
+                    if (cursor == null || !cursor.moveToFirst()) continue;
+                    int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    long done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                    long total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                    if (total > 0) {
+                        int pct = (int) Math.min(100L, done * 100L / total);
+                        if (pct != lastPct) {
+                            lastPct = pct;
+                            emitUpdate("window.XFUpdateProgress&&window.XFUpdateProgress(" + pct + "," + done + "," + total + ")");
+                        }
+                    }
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        updateDownloading = false;
+                        emitUpdate("window.XFUpdateDone&&window.XFUpdateDone()");
+                        Uri uri = dm.getUriForDownloadedFile(id);
+                        runOnUiThread(() -> openInstaller(uri));
+                        return;
+                    }
+                    if (status == DownloadManager.STATUS_FAILED) {
+                        updateDownloading = false;
+                        emitUpdate("window.XFUpdateError&&window.XFUpdateError()");
+                        return;
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    if (cursor != null) cursor.close();
+                }
+            }
+            updateDownloading = false;
+            emitUpdate("window.XFUpdateError&&window.XFUpdateError()");
+        }, "xf-update").start();
+    }
+
+    private void emitUpdate(String js) {
+        runOnUiThread(() -> {
+            Bridge bridge = getBridge();
+            WebView webView = bridge != null ? bridge.getWebView() : null;
+            if (webView != null) webView.evaluateJavascript(js, null);
+        });
+    }
+
+    private void openInstaller(Uri uri) {
+        if (uri == null) {
+            Toast.makeText(this, "Não foi possível abrir o instalador.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(uri, "application/vnd.android.package-archive");
+        intent.setClipData(ClipData.newRawUri("", uri));
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+        } catch (Exception error) {
+            Toast.makeText(this, "Ativa \"Instalar apps desconhecidos\" e tenta novamente.", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -393,6 +515,22 @@ public class MainActivity extends BridgeActivity {
             intent.putExtra("backupsJson", backupsJson);
             intent.putExtra("officialUrl", officialUrl);
             runOnUiThread(() -> startActivity(intent));
+        }
+
+        @JavascriptInterface
+        public boolean installApk(String url) {
+            return MainActivity.this.installApk(url);
+        }
+
+        @JavascriptInterface
+        public void share(String title, String text) {
+            String body = text == null || text.isEmpty() ? title : text;
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_SUBJECT, title);
+            send.putExtra(Intent.EXTRA_TEXT, body);
+            Intent chooser = Intent.createChooser(send, "Compartilhar");
+            runOnUiThread(() -> startActivity(chooser));
         }
     }
 }
@@ -935,8 +1073,8 @@ deps = '''
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 13", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.8.4"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 19", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.0"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
