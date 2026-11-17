@@ -274,7 +274,7 @@ public class MainActivity extends BridgeActivity {
         try {
             startActivity(intent);
         } catch (Exception error) {
-            Toast.makeText(this, "Ativa \"Instalar apps desconhecidos\" e tenta novamente.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Ativa 'Instalar apps desconhecidos' e tenta novamente.", Toast.LENGTH_LONG).show();
         }
     }
 
