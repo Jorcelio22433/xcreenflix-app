@@ -815,7 +815,7 @@ public class PlayerActivity extends Activity {
             cipher.init(Cipher.ENCRYPT_MODE, key, iv);
             byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
             String encoded = Base64.encodeToString(encrypted, Base64.DEFAULT);
-            encoded = encoded.replace("\n", "").replace("\r\n", "").replace("\r", "");
+            encoded = encoded.replace("\\n", "").replace("\\r\\n", "").replace("\\r", "");
             return Uri.encode(encoded) + "a";
         } catch (Throwable error) {
             return "";
