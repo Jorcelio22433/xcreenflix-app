@@ -53,10 +53,20 @@ jobs:
       - name: Patch deep links and version
         run: python3 scripts/patch_android.py
 
+      - name: Check app token secret
+        env:
+          XF_APP_TOKEN_SECRET: ${{ secrets.XF_APP_TOKEN_SECRET }}
+        run: |
+          if [ -z "$XF_APP_TOKEN_SECRET" ]; then
+            echo "Falta o secret XF_APP_TOKEN_SECRET no repositório (Settings → Secrets and variables → Actions)." >&2
+            exit 1
+          fi
+
       - name: Build release APK
         working-directory: android
         env:
           P2P_TOKEN: ${{ secrets.P2P_TOKEN }}
+          XF_APP_TOKEN_SECRET: ${{ secrets.XF_APP_TOKEN_SECRET }}
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
 
       - name: Upload APK

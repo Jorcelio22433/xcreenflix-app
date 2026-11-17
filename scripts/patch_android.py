@@ -127,6 +127,12 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
@@ -493,10 +499,43 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    private String appToken(String scope) {
+        String secret = BuildConfig.XF_APP_TOKEN_SECRET;
+        if (secret == null || secret.isEmpty()) return "";
+        String name = scope == null ? "" : scope.toLowerCase(Locale.US).replaceAll("[^a-z0-9_-]", "");
+        if (name.length() > 40) name = name.substring(0, 40);
+        if (name.isEmpty()) name = "all";
+        long expiry = System.currentTimeMillis() / 1000L + 15 * 60;
+        String payload = "v1|" + expiry + "|" + name + "|com.xcreenflix|fbe5b01fb66869fe253a0f8c88576de0dacc19ca23b967bb286826da930c0a79";
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] raw = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(raw.length * 2);
+            for (byte b : raw) {
+                hex.append(Character.forDigit((b >> 4) & 0xf, 16));
+                hex.append(Character.forDigit(b & 0xf, 16));
+            }
+            return payload + "|" + hex;
+        } catch (Exception error) {
+            return "";
+        }
+    }
+
     public class NativeBridge {
         @JavascriptInterface
         public boolean isPlayerReady() {
             return true;
+        }
+
+        @JavascriptInterface
+        public String getAppToken(String scope) {
+            return MainActivity.this.appToken(scope);
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            return BuildConfig.VERSION_NAME;
         }
 
         @JavascriptInterface
@@ -1042,6 +1081,9 @@ gradle = BUILD_GRADLE.read_text(encoding="utf-8")
 if "def p2pToken" not in gradle:
     gradle = 'def p2pToken = System.getenv("P2P_TOKEN") ?: ""\n' + gradle
 
+if "def appTokenSecret" not in gradle:
+    gradle = 'def appTokenSecret = System.getenv("XF_APP_TOKEN_SECRET") ?: ""\n' + gradle
+
 if "buildConfig false" in gradle:
     gradle = gradle.replace("buildConfig false", "buildConfig true", 1)
 elif "buildConfig true" not in gradle:
@@ -1054,6 +1096,14 @@ if 'buildConfigField "String", "P2P_TOKEN"' not in gradle:
     gradle = re.sub(
         r'(defaultConfig\s*\{)',
         r'\1\n        buildConfigField "String", "P2P_TOKEN", "\\"${p2pToken}\\""',
+        gradle,
+        count=1,
+    )
+
+if 'buildConfigField "String", "XF_APP_TOKEN_SECRET"' not in gradle:
+    gradle = re.sub(
+        r'(defaultConfig\s*\{)',
+        r'\1\n        buildConfigField "String", "XF_APP_TOKEN_SECRET", "\\"${appTokenSecret}\\""',
         gradle,
         count=1,
     )
@@ -1073,8 +1123,8 @@ deps = '''
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 19", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.0"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 20", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.1"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
