@@ -882,7 +882,7 @@ public class PlayerActivity extends Activity {
             player.addListener(new Player.Listener() {
                 @Override
                 public void onPlayerError(PlaybackException error) {
-                    String detail = error.getErrorCodeName() + " (" + error.getErrorCode() + ")\\n" + String.valueOf(error.getMessage());
+                    String detail = error.getErrorCodeName() + " - " + String.valueOf(error.getMessage());
                     Throwable cause = error.getCause();
                     if (cause != null) {
                         detail += "\\n" + cause.getClass().getSimpleName() + ": " + String.valueOf(cause.getMessage());
