@@ -71,6 +71,13 @@ if "android.permission.REQUEST_INSTALL_PACKAGES" not in manifest:
         1,
     )
 
+if "android.permission.POST_NOTIFICATIONS" not in manifest:
+    manifest = manifest.replace(
+        "<application",
+        '<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application',
+        1,
+    )
+
 if 'android:usesCleartextTraffic="true"' not in manifest:
     if re.search(r'android:usesCleartextTraffic="[^"]*"', manifest):
         manifest = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', manifest, count=1)
@@ -106,17 +113,20 @@ MANIFEST.write_text(manifest, encoding="utf-8")
 
 java = '''package com.xcreenflix;
 
+import android.Manifest;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.webkit.CookieManager;
@@ -138,11 +148,16 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
+    public static volatile boolean isVisible = false;
     private volatile boolean updateDownloading = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        isVisible = true;
+        XcreenNotifications.createChannel(this);
+        XcreenNotifications.schedule(this);
+        requestNotificationPermission();
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setCookie("https://xcreenflix.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
         CookieManager.getInstance().flush();
@@ -437,6 +452,25 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        isVisible = true;
+        XcreenNotifications.schedule(this);
+    }
+
+    @Override
+    protected void onPause() {
+        isVisible = false;
+        super.onPause();
+    }
+
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9001);
+        }
+    }
+
     private boolean hasInternet() {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         if (cm == null) return true;
@@ -453,7 +487,21 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void handleIntent(Intent intent) {
-        if (intent == null || intent.getData() == null) return;
+        if (intent == null) return;
+
+        String direct = intent.getStringExtra("xf_url");
+        if (direct != null && !direct.isEmpty()) {
+            String target;
+            if (direct.startsWith("/")) target = "https://xcreenflix.vercel.app" + direct;
+            else if (direct.startsWith("https://xcreenflix.vercel.app/")) target = direct;
+            else target = "https://xcreenflix.vercel.app/notificacoes.html";
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().loadUrl(target);
+            }
+            return;
+        }
+
+        if (intent.getData() == null) return;
 
         Uri data = intent.getData();
         String url;
@@ -1076,6 +1124,324 @@ public class PlayerActivity extends Activity {
 '''
 PLAYER_ACTIVITY.write_text(player, encoding="utf-8")
 
+NOTIF_HELPER = ROOT / "android/app/src/main/java/com/xcreenflix/XcreenNotifications.java"
+NOTIF_WORKER = ROOT / "android/app/src/main/java/com/xcreenflix/NotificationsWorker.java"
+
+notif_helper = r"""package com.xcreenflix;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.os.Build;
+
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.ContextCompat;
+import androidx.work.BackoffPolicy;
+import androidx.work.Constraints;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+
+import org.json.JSONObject;
+
+import java.util.concurrent.TimeUnit;
+
+public final class XcreenNotifications {
+    public static final String CHANNEL_ID = "xf_content";
+    public static final String GROUP_ID = "com.xcreenflix.content";
+    public static final String SITE = "https://xcreenflix.vercel.app";
+    private static final String PERIODIC_WORK = "xf_notifications_periodic";
+    private static final String NOW_WORK = "xf_notifications_now";
+
+    private XcreenNotifications() {}
+
+    public static void createChannel(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return;
+        NotificationChannel channel = new NotificationChannel(
+            CHANNEL_ID,
+            "Novidades do XcreenFlix",
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        channel.setDescription("Novos episódios, conteúdos, avisos e atualizações do XcreenFlix.");
+        channel.enableVibration(true);
+        channel.setShowBadge(true);
+        channel.setLightColor(0xFFE50914);
+        manager.createNotificationChannel(channel);
+    }
+
+    public static void schedule(Context context) {
+        try {
+            Constraints constraints = new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .build();
+            PeriodicWorkRequest periodic = new PeriodicWorkRequest.Builder(
+                NotificationsWorker.class, 15, TimeUnit.MINUTES
+            ).setConstraints(constraints).build();
+            OneTimeWorkRequest now = new OneTimeWorkRequest.Builder(NotificationsWorker.class)
+                .setConstraints(constraints)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                .build();
+            WorkManager work = WorkManager.getInstance(context);
+            work.enqueueUniquePeriodicWork(PERIODIC_WORK, ExistingPeriodicWorkPolicy.KEEP, periodic);
+            work.enqueueUniqueWork(NOW_WORK, ExistingWorkPolicy.REPLACE, now);
+        } catch (Throwable ignored) {
+            // WorkManager may not be ready during early app startup.
+        }
+    }
+
+    public static void show(Context context, JSONObject item, Bitmap image) {
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        NotificationManagerCompat manager = NotificationManagerCompat.from(context);
+        if (!manager.areNotificationsEnabled()) return;
+
+        String id = item.optString("id", "");
+        String title = item.optString("title", "XcreenFlix");
+        String message = item.optString("message", "");
+        String link = item.optString("link", "");
+        long publishedAt = item.optLong("publishedAt", System.currentTimeMillis());
+        boolean urgent = "urgent".equals(item.optString("priority", ""));
+
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra("xf_url", targetFor(link));
+        int notificationId = id.hashCode() & 0x7fffffff;
+        if (notificationId == 0) notificationId = 1;
+
+        PendingIntent pending = PendingIntent.getActivity(
+            context,
+            notificationId,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_xf)
+            .setColor(0xFFE50914)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setWhen(publishedAt)
+            .setShowWhen(true)
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setGroup(GROUP_ID)
+            .setPriority(urgent ? NotificationCompat.PRIORITY_MAX : NotificationCompat.PRIORITY_HIGH);
+
+        if (image != null) {
+            builder.setStyle(new NotificationCompat.BigPictureStyle()
+                .bigPicture(image)
+                .bigLargeIcon((Bitmap) null)
+                .setBigContentTitle(title)
+                .setSummaryText(message));
+        } else {
+            builder.setStyle(new NotificationCompat.BigTextStyle()
+                .bigText(message)
+                .setBigContentTitle(title));
+        }
+
+        try {
+            manager.notify(notificationId, builder.build());
+        } catch (SecurityException ignored) {
+            // Permission can be revoked while the worker is running.
+        }
+    }
+
+    public static String absoluteUrl(String value) {
+        if (value == null) return "";
+        if (value.startsWith("/") && !value.startsWith("//")) return SITE + value;
+        if (value.startsWith("https://")) return value;
+        return "";
+    }
+
+    private static String targetFor(String link) {
+        if (link != null) {
+            if (link.startsWith("/") && !link.startsWith("//")) return SITE + link;
+            if (link.startsWith(SITE + "/") || link.equals(SITE)) return link;
+        }
+        return SITE + "/notificacoes.html";
+    }
+}
+"""
+NOTIF_HELPER.write_text(notif_helper, encoding="utf-8")
+
+notif_worker = r"""package com.xcreenflix;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
+import androidx.annotation.NonNull;
+import androidx.work.Worker;
+import androidx.work.WorkerParameters;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
+public class NotificationsWorker extends Worker {
+    private static final String API = "https://xcreenflix.vercel.app/api/sources?action=notifications";
+    private static final String PREFS = "xf_native_notifications";
+    private static final String SEEN = "seen_ids";
+    private static final String INITIALIZED = "initialized";
+    private static final int MAX_POSTS_PER_RUN = 3;
+
+    public NotificationsWorker(@NonNull Context context, @NonNull WorkerParameters params) {
+        super(context, params);
+    }
+
+    @NonNull
+    @Override
+    public Result doWork() {
+        Context context = getApplicationContext();
+        JSONArray items = fetchItems();
+        if (items == null) return Result.retry();
+
+        SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        Set<String> previous = preferences.getStringSet(SEEN, Collections.emptySet());
+        boolean initialized = preferences.getBoolean(INITIALIZED, false);
+        boolean canShow = initialized && !MainActivity.isVisible;
+        Set<String> current = new HashSet<>();
+        int posted = 0;
+
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            String id = item.optString("id", "");
+            if (id.isEmpty()) continue;
+            current.add(id);
+            if (!canShow || previous.contains(id)) continue;
+            if (posted >= MAX_POSTS_PER_RUN) continue;
+            Bitmap image = loadImage(XcreenNotifications.absoluteUrl(item.optString("imageUrl", "")));
+            XcreenNotifications.show(context, item, image);
+            posted++;
+        }
+
+        preferences.edit()
+            .putStringSet(SEEN, current)
+            .putBoolean(INITIALIZED, true)
+            .apply();
+        return Result.success();
+    }
+
+    private JSONArray fetchItems() {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(API).openConnection();
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(10000);
+            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("User-Agent", "XcreenFlix-Android");
+            if (connection.getResponseCode() != 200) return null;
+            String body = readText(connection.getInputStream(), 1024 * 1024);
+            JSONObject payload = new JSONObject(body);
+            JSONArray items = payload.optJSONArray("items");
+            return items == null ? new JSONArray() : items;
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private Bitmap loadImage(String imageUrl) {
+        if (imageUrl == null || imageUrl.isEmpty()) return null;
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(imageUrl).openConnection();
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(12000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "XcreenFlix-Android");
+            if (connection.getResponseCode() != 200) return null;
+            byte[] data = readBytes(connection.getInputStream(), 6 * 1024 * 1024);
+            if (data == null || data.length == 0) return null;
+
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+            int sample = 1;
+            while (bounds.outWidth / sample > 1600 || bounds.outHeight / sample > 1600) sample *= 2;
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, options);
+            if (bitmap == null) return null;
+            if (bitmap.getWidth() > 1280) {
+                int height = Math.max(1, Math.round(bitmap.getHeight() * 1280f / bitmap.getWidth()));
+                Bitmap scaled = Bitmap.createScaledBitmap(bitmap, 1280, height, true);
+                if (scaled != bitmap) bitmap.recycle();
+                bitmap = scaled;
+            }
+            return bitmap;
+        } catch (Exception ignored) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private String readText(InputStream input, int limit) throws Exception {
+        byte[] data = readBytes(input, limit);
+        return data == null ? "" : new String(data, StandardCharsets.UTF_8);
+    }
+
+    private byte[] readBytes(InputStream input, int limit) throws Exception {
+        if (input == null) return null;
+        try (InputStream in = input; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > limit) return null;
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        }
+    }
+}
+"""
+NOTIF_WORKER.write_text(notif_worker, encoding="utf-8")
+
+NOTIF_ICON = ROOT / "android/app/src/main/res/drawable/ic_stat_xf.xml"
+NOTIF_ICON.parent.mkdir(parents=True, exist_ok=True)
+NOTIF_ICON.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+</vector>
+""", encoding="utf-8")
+
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
 
 if "def p2pToken" not in gradle:
@@ -1123,8 +1489,16 @@ deps = '''
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 20", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.1"', gradle, count=1)
+if "androidx.work:work-runtime" not in gradle:
+    gradle = re.sub(
+        r'(dependencies\s*\{)',
+        r'\1\n    implementation "androidx.work:work-runtime:2.9.1"',
+        gradle,
+        count=1,
+    )
+
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 21", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.2"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
@@ -1153,9 +1527,14 @@ if SETTINGS_GRADLE.exists():
             SETTINGS_GRADLE.write_text(settings, encoding="utf-8")
 
 if PROGUARD.exists():
-    rules = PROGUARD.read_text(encoding="utf-8")
+    original_rules = PROGUARD.read_text(encoding="utf-8")
 else:
-    rules = ""
+    original_rules = ""
+
+rules = original_rules
+
+if "com.xcreenflix.NotificationsWorker" not in rules:
+    rules += "\n-keep class com.xcreenflix.NotificationsWorker { *; }\n"
 
 if "com.p2pengine" not in rules:
     rules += """
@@ -1166,6 +1545,9 @@ if "com.p2pengine" not in rules:
 -keep interface com.cdnbye.libdc.**{*;}
 -keep class com.snapchat.djinni.**{*;}
 """
+
+if rules != original_rules or not PROGUARD.exists():
+    PROGUARD.parent.mkdir(parents=True, exist_ok=True)
     PROGUARD.write_text(rules, encoding="utf-8")
 
 print("patched manifest, MainActivity, PlayerActivity and build.gradle")
