@@ -14,6 +14,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Mark build started
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "build-status-${GITHUB_RUN_ID}"
+          echo "started ${GITHUB_SHA} at $(date -u)" > BUILD_STATUS.txt
+          git add -f BUILD_STATUS.txt
+          git commit -m "Build started [skip ci]"
+          git push origin "HEAD:refs/heads/build-status-${GITHUB_RUN_ID}"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -67,7 +77,28 @@ jobs:
         env:
           P2P_TOKEN: ${{ secrets.P2P_TOKEN }}
           XF_APP_TOKEN_SECRET: ${{ secrets.XF_APP_TOKEN_SECRET }}
-        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          chmod +x gradlew && ./gradlew assembleRelease --no-daemon 2>&1 | tee ../gradle-build.log
+
+      - name: Publish build diagnostics
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          {
+            echo "run=${GITHUB_RUN_ID} sha=${GITHUB_SHA}"
+            echo "--- git status ---"
+            git status || true
+            echo "--- gradle log (tail) ---"
+            tail -n 500 gradle-build.log 2>/dev/null || true
+            echo "--- android dir ---"
+            ls -la android 2>/dev/null || true
+          } > BUILD_FAILURE.txt 2>&1
+          git checkout -b "build-failure-${GITHUB_RUN_ID}"
+          git add -f BUILD_FAILURE.txt
+          git commit -m "Build failure log [skip ci]" || true
+          git push origin "HEAD:refs/heads/build-failure-${GITHUB_RUN_ID}" || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
