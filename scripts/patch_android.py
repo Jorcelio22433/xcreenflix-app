@@ -167,6 +167,12 @@ public class MainActivity extends BridgeActivity {
             public void handleOnBackPressed() {
                 Bridge bridge = getBridge();
                 WebView webView = bridge != null ? bridge.getWebView() : null;
+                String currentUrl = webView != null ? webView.getUrl() : null;
+                String currentPath = currentUrl != null ? Uri.parse(currentUrl).getPath() : null;
+                if (currentPath != null && (currentPath.contains("manutencao") || currentPath.contains("maintenance"))) {
+                    finish();
+                    return;
+                }
                 if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                     return;
@@ -1200,12 +1206,12 @@ public final class XcreenNotifications {
         }
     }
 
-    public static void show(Context context, JSONObject item, Bitmap image) {
+    public static boolean show(Context context, JSONObject item, Bitmap image) {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            return;
+            return false;
         }
         NotificationManagerCompat manager = NotificationManagerCompat.from(context);
-        if (!manager.areNotificationsEnabled()) return;
+        if (!manager.areNotificationsEnabled()) return false;
 
         String id = item.optString("id", "");
         String title = item.optString("title", "XcreenFlix");
@@ -1255,8 +1261,9 @@ public final class XcreenNotifications {
 
         try {
             manager.notify(notificationId, builder.build());
-        } catch (SecurityException ignored) {
-            // Permission can be revoked while the worker is running.
+            return true;
+        } catch (Exception ignored) {
+            return false;
         }
     }
 
@@ -1321,9 +1328,9 @@ public class NotificationsWorker extends Worker {
 
         SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         Set<String> previous = preferences.getStringSet(SEEN, Collections.emptySet());
-        boolean initialized = preferences.getBoolean(INITIALIZED, false);
-        boolean canShow = initialized && !MainActivity.isVisible;
-        Set<String> current = new HashSet<>();
+        boolean firstRun = !preferences.getBoolean(INITIALIZED, false);
+        long cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1000L;
+        Set<String> seen = new HashSet<>();
         int posted = 0;
 
         for (int i = 0; i < items.length(); i++) {
@@ -1331,16 +1338,25 @@ public class NotificationsWorker extends Worker {
             if (item == null) continue;
             String id = item.optString("id", "");
             if (id.isEmpty()) continue;
-            current.add(id);
-            if (!canShow || previous.contains(id)) continue;
+            if (previous.contains(id)) {
+                seen.add(id);
+                continue;
+            }
+            long publishedAt = item.optLong("publishedAt", System.currentTimeMillis());
+            if (firstRun && publishedAt < cutoff) {
+                seen.add(id);
+                continue;
+            }
             if (posted >= MAX_POSTS_PER_RUN) continue;
             Bitmap image = loadImage(XcreenNotifications.absoluteUrl(item.optString("imageUrl", "")));
-            XcreenNotifications.show(context, item, image);
-            posted++;
+            if (XcreenNotifications.show(context, item, image)) {
+                seen.add(id);
+                posted++;
+            }
         }
 
         preferences.edit()
-            .putStringSet(SEEN, current)
+            .putStringSet(SEEN, seen)
             .putBoolean(INITIALIZED, true)
             .apply();
         return Result.success();
@@ -1497,8 +1513,8 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 21", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.2"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 22", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.3"', gradle, count=1)
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
