@@ -1,4 +1,5 @@
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -13,6 +14,11 @@ PROGUARD = ROOT / "android/app/proguard-rules.pro"
 
 SITE = "xcreenflix.vercel.app"
 SCHEME = "xcreenflix"
+GOOGLE_SERVICES = ROOT / "google-services.json"
+
+if not GOOGLE_SERVICES.exists():
+    raise SystemExit("google-services.json missing")
+shutil.copyfile(GOOGLE_SERVICES, ROOT / "android/app/google-services.json")
 
 manifest = MANIFEST.read_text(encoding="utf-8")
 
@@ -109,6 +115,19 @@ player_activity = '''
 if 'android:name=".PlayerActivity"' not in manifest:
     manifest = manifest.replace("</application>", player_activity + "    </application>", 1)
 
+fcm_service = '''
+        <service
+            android:name=".XcreenFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+'''
+
+if 'android:name=".XcreenFirebaseMessagingService"' not in manifest:
+    manifest = manifest.replace("</application>", fcm_service + "    </application>", 1)
+
 MANIFEST.write_text(manifest, encoding="utf-8")
 
 java = '''package com.xcreenflix;
@@ -157,6 +176,7 @@ public class MainActivity extends BridgeActivity {
         isVisible = true;
         XcreenNotifications.createChannel(this);
         XcreenNotifications.schedule(this);
+        XcreenNotifications.subscribeFcm();
         requestNotificationPermission();
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setCookie("https://xcreenflix.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
@@ -1157,6 +1177,8 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
+import com.google.firebase.messaging.FirebaseMessaging;
+
 import org.json.JSONObject;
 
 import java.util.concurrent.TimeUnit;
@@ -1203,6 +1225,14 @@ public final class XcreenNotifications {
             work.enqueueUniqueWork(NOW_WORK, ExistingWorkPolicy.REPLACE, now);
         } catch (Throwable ignored) {
             // WorkManager may not be ready during early app startup.
+        }
+    }
+
+    public static void subscribeFcm() {
+        try {
+            FirebaseMessaging.getInstance().subscribeToTopic("all");
+        } catch (Throwable ignored) {
+            // Firebase may not be ready during early app startup.
         }
     }
 
@@ -1444,6 +1474,81 @@ public class NotificationsWorker extends Worker {
 """
 NOTIF_WORKER.write_text(notif_worker, encoding="utf-8")
 
+FCM_SERVICE = ROOT / "android/app/src/main/java/com/xcreenflix/XcreenFirebaseMessagingService.java"
+fcm_service = r"""package com.xcreenflix;
+
+import android.content.SharedPreferences;
+
+import androidx.annotation.NonNull;
+
+import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.messaging.FirebaseMessagingService;
+import com.google.firebase.messaging.RemoteMessage;
+
+import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+public class XcreenFirebaseMessagingService extends FirebaseMessagingService {
+    private static final String PREFS = "xf_native_notifications";
+    private static final String SEEN = "seen_ids";
+
+    @Override
+    public void onMessageReceived(@NonNull RemoteMessage message) {
+        Map<String, String> data = message.getData();
+        String id = value(data.get("id"));
+        if (id.isEmpty()) return;
+
+        SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        Set<String> seen = new HashSet<>(preferences.getStringSet(SEEN, new HashSet<>()));
+        if (seen.contains(id)) return;
+
+        try {
+            JSONObject item = new JSONObject();
+            item.put("id", id);
+            item.put("title", value(data.get("title"), "XcreenFlix"));
+            item.put("message", value(data.get("message")));
+            item.put("type", value(data.get("type"), "announcement"));
+            item.put("priority", value(data.get("priority"), "normal"));
+            item.put("link", value(data.get("link")));
+            item.put("imageUrl", value(data.get("imageUrl")));
+            long publishedAt = System.currentTimeMillis();
+            try {
+                long parsed = Long.parseLong(value(data.get("publishedAt")));
+                if (parsed > 0) publishedAt = parsed;
+            } catch (Exception ignored) {}
+            item.put("publishedAt", publishedAt);
+
+            XcreenNotifications.createChannel(this);
+            if (XcreenNotifications.show(this, item, null)) {
+                seen.add(id);
+                preferences.edit().putStringSet(SEEN, seen).apply();
+            }
+        } catch (Exception ignored) {
+            // Ignore malformed push payloads.
+        }
+    }
+
+    @Override
+    public void onNewToken(@NonNull String token) {
+        try {
+            FirebaseMessaging.getInstance().subscribeToTopic("all");
+        } catch (Throwable ignored) {}
+    }
+
+    private static String value(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String value(String value, String fallback) {
+        return value == null || value.isEmpty() ? fallback : value;
+    }
+}
+"""
+FCM_SERVICE.write_text(fcm_service, encoding="utf-8")
+
 NOTIF_ICON = ROOT / "android/app/src/main/res/drawable/ic_stat_xf.xml"
 NOTIF_ICON.parent.mkdir(parents=True, exist_ok=True)
 NOTIF_ICON.write_text("""<?xml version="1.0" encoding="utf-8"?>
@@ -1500,10 +1605,19 @@ deps = '''
     implementation "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
     implementation "com.google.code.gson:gson:2.11.0"
     implementation "com.orhanobut:logger:2.2.0"
+    implementation "com.google.firebase:firebase-messaging:24.1.1"
 '''
 
 if "com.swarmcloud:p2p_engine" not in gradle:
     gradle = re.sub(r'(dependencies\s*\{)', r'\1' + deps, gradle, count=1)
+
+if "com.google.firebase:firebase-messaging" not in gradle:
+    gradle = re.sub(
+        r'(dependencies\s*\{)',
+        r'\1\n    implementation "com.google.firebase:firebase-messaging:24.1.1"',
+        gradle,
+        count=1,
+    )
 
 if "androidx.work:work-runtime" not in gradle:
     gradle = re.sub(
@@ -1513,12 +1627,24 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 22", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.3"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 23", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.4"', gradle, count=1)
+
+if not re.search(r'(?m)^\s*(?:apply plugin:\s*["\']com\.google\.gms|id\s+["\']com\.google\.gms)', gradle):
+    gradle = gradle.rstrip() + "\napply plugin: 'com.google.gms.google-services'\n"
+
 BUILD_GRADLE.write_text(gradle, encoding="utf-8")
 
 if ROOT_BUILD_GRADLE.exists():
     root_gradle = ROOT_BUILD_GRADLE.read_text(encoding="utf-8")
+    if not re.search(r'^\s*classpath\s+["\']com\.google\.gms:google-services', root_gradle, re.M):
+        root_gradle = re.sub(
+            r'(dependencies\s*\{)',
+            r'\1\n        classpath "com.google.gms:google-services:4.4.3"',
+            root_gradle,
+            count=1,
+        )
+        ROOT_BUILD_GRADLE.write_text(root_gradle, encoding="utf-8")
     if "maven.swarmcloud.net" not in root_gradle:
         root_gradle = re.sub(
             r'(allprojects\s*\{\s*repositories\s*\{)',
@@ -1551,6 +1677,9 @@ rules = original_rules
 
 if "com.xcreenflix.NotificationsWorker" not in rules:
     rules += "\n-keep class com.xcreenflix.NotificationsWorker { *; }\n"
+
+if "com.xcreenflix.XcreenFirebaseMessagingService" not in rules:
+    rules += "\n-keep class com.xcreenflix.XcreenFirebaseMessagingService { *; }\n"
 
 if "com.p2pengine" not in rules:
     rules += """
