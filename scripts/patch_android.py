@@ -453,14 +453,14 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         isVisible = true;
         XcreenNotifications.schedule(this);
     }
 
     @Override
-    protected void onPause() {
+    public void onPause() {
         isVisible = false;
         super.onPause();
     }
