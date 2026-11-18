@@ -114,4 +114,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f XcreenFlix-unsigned.apk
           git diff --cached --quiet || git commit -m "Add unsigned APK [skip ci]"
-          git push
+          git push origin "HEAD:refs/heads/build-status-${GITHUB_RUN_ID}"
