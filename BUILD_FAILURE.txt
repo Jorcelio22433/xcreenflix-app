@@ -1,0 +1,247 @@
+run=44235036768 sha=304a59feddc7b4f9e43ff66e2d1fba7cda5654ac
+--- git status ---
+On branch build-status-44235036768
+Untracked files:
+  (use "git add <file>..." to include in what will be committed)
+	BUILD_FAILURE.txt
+	gradle-build.log
+	package-lock.json
+
+nothing added to commit but untracked files present (use "git add" to track)
+--- gradle log (tail) ---
+Downloading https://services.gradle.org/distributions/gradle-8.14.3-all.zip
+.....................10%.....................20%......................30%.....................40%......................50%.....................60%.....................70%......................80%.....................90%......................100%
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+> Configure project :capacitor-cordova-android-plugins
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:mergeReleaseJniLibFolders
+> Task :capacitor-android:preBuild UP-TO-DATE
+> Task :capacitor-android:preReleaseBuild UP-TO-DATE
+> Task :capacitor-android:mergeReleaseJniLibFolders
+> Task :capacitor-android:mergeReleaseNativeLibs NO-SOURCE
+> Task :capacitor-browser:preBuild UP-TO-DATE
+> Task :capacitor-browser:preReleaseBuild UP-TO-DATE
+> Task :capacitor-android:copyReleaseJniLibsProjectOnly
+> Task :capacitor-browser:mergeReleaseJniLibFolders
+> Task :capacitor-browser:mergeReleaseNativeLibs NO-SOURCE
+> Task :capacitor-cordova-android-plugins:preBuild UP-TO-DATE
+> Task :capacitor-browser:copyReleaseJniLibsProjectOnly
+> Task :capacitor-cordova-android-plugins:preReleaseBuild UP-TO-DATE
+> Task :capacitor-cordova-android-plugins:mergeReleaseJniLibFolders
+> Task :capacitor-cordova-android-plugins:mergeReleaseNativeLibs NO-SOURCE
+> Task :capacitor-splash-screen:preBuild UP-TO-DATE
+> Task :capacitor-splash-screen:preReleaseBuild UP-TO-DATE
+> Task :capacitor-cordova-android-plugins:copyReleaseJniLibsProjectOnly
+> Task :capacitor-splash-screen:mergeReleaseJniLibFolders
+> Task :capacitor-splash-screen:mergeReleaseNativeLibs NO-SOURCE
+> Task :capgo-capacitor-social-login:preBuild UP-TO-DATE
+> Task :capgo-capacitor-social-login:preReleaseBuild UP-TO-DATE
+> Task :capacitor-splash-screen:copyReleaseJniLibsProjectOnly
+> Task :capgo-capacitor-social-login:mergeReleaseJniLibFolders
+> Task :capgo-capacitor-social-login:mergeReleaseNativeLibs NO-SOURCE
+> Task :capgo-capacitor-social-login:copyReleaseJniLibsProjectOnly
+> Task :capacitor-android:generateReleaseResValues
+> Task :capacitor-android:generateReleaseResources
+> Task :app:mergeReleaseNativeLibs
+> Task :capacitor-android:packageReleaseResources
+> Task :capacitor-android:processReleaseNavigationResources
+
+> Task :app:stripReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libc++_shared.so, libdatachannel_wrapper.so. Run with --info option to learn more.
+
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+> Task :capacitor-android:javaPreCompileRelease
+> Task :capacitor-browser:generateReleaseResValues
+> Task :capacitor-browser:generateReleaseResources
+> Task :capacitor-android:parseReleaseLocalResources
+> Task :capacitor-browser:packageReleaseResources
+> Task :capacitor-browser:processReleaseNavigationResources
+> Task :capacitor-browser:parseReleaseLocalResources
+> Task :capacitor-android:generateReleaseRFile
+> Task :capacitor-browser:generateReleaseRFile
+
+> Task :capacitor-android:compileReleaseJavaWithJavac
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+
+> Task :capacitor-browser:javaPreCompileRelease
+> Task :capacitor-splash-screen:generateReleaseResValues
+> Task :capacitor-splash-screen:generateReleaseResources
+> Task :capacitor-android:bundleLibCompileToJarRelease
+> Task :capacitor-splash-screen:packageReleaseResources
+> Task :capacitor-browser:compileReleaseJavaWithJavac
+> Task :capacitor-splash-screen:processReleaseNavigationResources
+> Task :capacitor-browser:bundleLibRuntimeToDirRelease
+> Task :capacitor-splash-screen:parseReleaseLocalResources
+> Task :capacitor-splash-screen:generateReleaseRFile
+> Task :capacitor-splash-screen:javaPreCompileRelease
+> Task :capacitor-splash-screen:compileReleaseJavaWithJavac
+> Task :capacitor-splash-screen:bundleLibRuntimeToDirRelease
+> Task :capgo-capacitor-social-login:generateReleaseResValues
+> Task :capgo-capacitor-social-login:generateReleaseResources
+> Task :capgo-capacitor-social-login:packageReleaseResources
+> Task :capgo-capacitor-social-login:processReleaseNavigationResources
+> Task :capgo-capacitor-social-login:parseReleaseLocalResources
+> Task :capgo-capacitor-social-login:generateReleaseRFile
+> Task :capgo-capacitor-social-login:javaPreCompileRelease
+
+> Task :capgo-capacitor-social-login:compileReleaseJavaWithJavac
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :capgo-capacitor-social-login:bundleLibRuntimeToDirRelease
+> Task :capacitor-android:bundleLibRuntimeToDirRelease
+> Task :capacitor-cordova-android-plugins:generateReleaseResValues
+> Task :capacitor-cordova-android-plugins:generateReleaseResources
+> Task :capacitor-cordova-android-plugins:packageReleaseResources
+> Task :capacitor-cordova-android-plugins:processReleaseNavigationResources
+> Task :capacitor-cordova-android-plugins:parseReleaseLocalResources
+> Task :capacitor-cordova-android-plugins:generateReleaseRFile
+> Task :capacitor-cordova-android-plugins:javaPreCompileRelease
+> Task :capacitor-cordova-android-plugins:compileReleaseJavaWithJavac NO-SOURCE
+> Task :capacitor-cordova-android-plugins:bundleLibRuntimeToDirRelease
+> Task :app:generateReleaseBuildConfig
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:javaPreCompileRelease
+> Task :capacitor-android:writeReleaseAarMetadata
+> Task :capacitor-browser:writeReleaseAarMetadata
+> Task :capacitor-cordova-android-plugins:writeReleaseAarMetadata
+> Task :capacitor-splash-screen:writeReleaseAarMetadata
+> Task :capgo-capacitor-social-login:writeReleaseAarMetadata
+> Task :app:checkReleaseAarMetadata
+> Task :app:processReleaseNavigationResources
+> Task :app:generateReleaseResValues
+> Task :app:compileReleaseNavigationResources
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :capacitor-android:extractDeepLinksRelease
+> Task :capacitor-android:processReleaseManifest
+> Task :capacitor-browser:extractDeepLinksRelease
+> Task :capacitor-browser:processReleaseManifest
+> Task :capacitor-cordova-android-plugins:extractDeepLinksRelease
+> Task :capacitor-cordova-android-plugins:processReleaseManifest
+> Task :capacitor-splash-screen:extractDeepLinksRelease
+> Task :capacitor-splash-screen:processReleaseManifest
+> Task :capgo-capacitor-social-login:extractDeepLinksRelease
+
+> Task :capgo-capacitor-social-login:processReleaseManifest
+/home/runner/work/xcreenflix-app/xcreenflix-app/node_modules/@capgo/capacitor-social-login/android/src/main/AndroidManifest.xml:7:9-11:35 Warning:
+	provider#com.facebook.internal.FacebookInitProvider was tagged at AndroidManifest.xml:7 to remove other declarations but no other declaration present
+
+> Task :app:processReleaseMainManifest
+/home/runner/work/xcreenflix-app/xcreenflix-app/android/app/src/main/AndroidManifest.xml Warning:
+	provider#com.facebook.internal.FacebookInitProvider was tagged at AndroidManifest.xml:0 to remove other declarations but no other declaration present
+
+> Task :app:processReleaseManifest
+> Task :app:processReleaseManifestForPackage
+> Task :capacitor-browser:bundleLibCompileToJarRelease
+> Task :capacitor-cordova-android-plugins:bundleLibCompileToJarRelease
+> Task :capacitor-splash-screen:bundleLibCompileToJarRelease
+> Task :capgo-capacitor-social-login:bundleLibCompileToJarRelease
+> Task :app:desugarReleaseFileDependencies
+> Task :app:mergeReleaseStartupProfile
+> Task :app:mergeReleaseResources
+> Task :app:mergeExtDexRelease
+> Task :app:packageReleaseResources
+> Task :app:parseReleaseLocalResources
+> Task :capacitor-android:compileReleaseLibraryResources
+> Task :capacitor-browser:compileReleaseLibraryResources
+> Task :capacitor-cordova-android-plugins:compileReleaseLibraryResources
+> Task :capacitor-android:prepareReleaseArtProfile
+> Task :capacitor-browser:prepareReleaseArtProfile
+> Task :capacitor-splash-screen:compileReleaseLibraryResources
+> Task :capacitor-cordova-android-plugins:prepareReleaseArtProfile
+> Task :capgo-capacitor-social-login:compileReleaseLibraryResources
+> Task :capacitor-splash-screen:prepareReleaseArtProfile
+> Task :capgo-capacitor-social-login:prepareReleaseArtProfile
+> Task :app:mergeReleaseArtProfile
+> Task :capacitor-browser:bundleLibRuntimeToJarRelease
+> Task :capacitor-splash-screen:bundleLibRuntimeToJarRelease
+> Task :capgo-capacitor-social-login:bundleLibRuntimeToJarRelease
+> Task :app:processReleaseResources
+
+> Task :app:compileReleaseJavaWithJavac
+/home/runner/work/xcreenflix-app/xcreenflix-app/android/app/src/main/java/com/xcreenflix/MainActivity.java:343: error: onResume() in MainActivity cannot override onResume() in BridgeActivity
+    protected void onResume() {
+                   ^
+  attempting to assign weaker access privileges; was public
+/home/runner/work/xcreenflix-app/xcreenflix-app/android/app/src/main/java/com/xcreenflix/MainActivity.java:350: error: onPause() in MainActivity cannot override onPause() in BridgeActivity
+    protected void onPause() {
+                   ^
+  attempting to assign weaker access privileges; was public
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+2 errors
+
+> Task :app:compileReleaseJavaWithJavac FAILED
+
+[Incubating] Problems report is available at: file:///home/runner/work/xcreenflix-app/xcreenflix-app/android/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileReleaseJavaWithJavac'.
+> Compilation failed; see the compiler output below.
+  Note: Recompile with -Xlint:deprecation for details.
+  /home/runner/work/xcreenflix-app/xcreenflix-app/android/app/src/main/java/com/xcreenflix/MainActivity.java:343: error: onResume() in MainActivity cannot override onResume() in BridgeActivity
+      protected void onResume() {
+                     ^
+    attempting to assign weaker access privileges; was public
+  /home/runner/work/xcreenflix-app/xcreenflix-app/android/app/src/main/java/com/xcreenflix/MainActivity.java:350: error: onPause() in MainActivity cannot override onPause() in BridgeActivity
+      protected void onPause() {
+                     ^
+    attempting to assign weaker access privileges; was public
+  Note: Some input files use or override a deprecated API.
+  2 errors
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 3m 5s
+114 actionable tasks: 114 executed
+--- android dir ---
+total 68
+drwxr-xr-x 7 runner runner 4096 Nov 18 04:10 .
+drwxr-xr-x 9 runner runner 4096 Nov 18 04:10 ..
+-rw-r--r-- 1 runner runner 1824 Nov 12 18:11 .gitignore
+drwxr-xr-x 5 runner runner 4096 Nov 18 04:08 .gradle
+drwxr-xr-x 4 runner runner 4096 Nov 18 04:07 app
+drwxr-xr-x 3 runner runner 4096 Nov 18 04:10 build
+-rw-r--r-- 1 runner runner  717 Nov 18 04:07 build.gradle
+drwxr-xr-x 4 runner runner 4096 Nov 18 04:08 capacitor-cordova-android-plugins
+-rw-r--r-- 1 runner runner  642 Nov 18 04:07 capacitor.settings.gradle
+drwxr-xr-x 3 runner runner 4096 Nov 18 04:07 gradle
+-rw-r--r-- 1 runner runner  987 Nov 12 18:11 gradle.properties
+-rwxr-xr-x 1 runner runner 8733 Nov 12 18:11 gradlew
+-rw-r--r-- 1 runner runner 2937 Nov 12 18:11 gradlew.bat
+-rw-r--r-- 1 runner runner  208 Nov 12 18:11 settings.gradle
+-rw-r--r-- 1 runner runner  498 Nov 12 18:11 variables.gradle
