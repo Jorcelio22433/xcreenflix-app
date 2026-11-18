@@ -709,6 +709,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
@@ -1200,6 +1201,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class XcreenNotifications {
     public static final String CHANNEL_ID = "xf_content";
@@ -1209,7 +1211,7 @@ public final class XcreenNotifications {
     private static final String NOW_WORK = "xf_notifications_now";
     private static final String PREFS = "xf_native_notifications";
     private static final String FCM_TOPIC = "all";
-    private static final String APP_VERSION = "1.9.5";
+    private static final String APP_VERSION = "1.9.6";
     private static volatile long lastFcmAttempt = 0L;
 
     private XcreenNotifications() {}
@@ -1255,22 +1257,32 @@ public final class XcreenNotifications {
         if (now - lastFcmAttempt < 30000L) return;
         lastFcmAttempt = now;
         Context app = context.getApplicationContext();
+        AtomicBoolean completed = new AtomicBoolean(false);
+        reportFcm(app, "", false, "", "start");
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (completed.compareAndSet(false, true)) {
+                reportFcm(app, "", false, "timeout", "timeout");
+                Toast.makeText(app, "FCM: sem resposta do Google", Toast.LENGTH_LONG).show();
+            }
+        }, 25000L);
         try {
             if (FirebaseApp.getApps(app).isEmpty()) FirebaseApp.initializeApp(app);
             FirebaseMessaging messaging = FirebaseMessaging.getInstance();
             messaging.getToken().addOnCompleteListener(tokenTask -> {
                 String token = tokenTask.isSuccessful() && tokenTask.getResult() != null ? tokenTask.getResult() : "";
                 String tokenError = tokenTask.isSuccessful() ? "" : String.valueOf(tokenTask.getException());
+                reportFcm(app, token, false, tokenError, "token");
                 messaging.subscribeToTopic(FCM_TOPIC).addOnCompleteListener(topicTask -> {
                     boolean topicOk = topicTask.isSuccessful();
                     String error = topicOk ? tokenError : String.valueOf(topicTask.getException());
+                    completed.set(true);
                     SharedPreferences preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
                     preferences.edit()
                         .putString("fcm_token", token)
                         .putBoolean("fcm_topic_ok", topicOk)
                         .putString("fcm_error", error)
                         .apply();
-                    reportFcm(app, token, topicOk, error);
+                    reportFcm(app, token, topicOk, error, "topic");
                     if (!error.isEmpty()) {
                         String shortError = error.length() > 120 ? error.substring(0, 120) : error;
                         new Handler(Looper.getMainLooper()).post(() ->
@@ -1280,15 +1292,17 @@ public final class XcreenNotifications {
             });
         } catch (Throwable error) {
             String message = String.valueOf(error);
+            completed.set(true);
             SharedPreferences preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             preferences.edit().putBoolean("fcm_topic_ok", false).putString("fcm_error", message).apply();
-            reportFcm(app, "", false, message);
+            reportFcm(app, "", false, message, "error");
         }
     }
 
-    public static void reportFcm(Context context, String token, boolean topicOk, String error) {
+    public static void reportFcm(Context context, String token, boolean topicOk, String error, String stage) {
         final String value = token == null ? "" : token;
         final String detail = error == null ? "" : error;
+        final String step = stage == null ? "" : stage;
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
@@ -1306,6 +1320,18 @@ public final class XcreenNotifications {
                 payload.put("topicOk", topicOk);
                 payload.put("error", detail);
                 payload.put("app", APP_VERSION);
+                payload.put("stage", step);
+                try {
+                    NotificationManagerCompat manager = NotificationManagerCompat.from(context);
+                    payload.put("notifications", manager.areNotificationsEnabled());
+                    int importance = -1;
+                    NotificationManager system = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (system != null) {
+                        NotificationChannel channel = system.getNotificationChannel(CHANNEL_ID);
+                        if (channel != null) importance = channel.getImportance();
+                    }
+                    payload.put("channel", String.valueOf(importance));
+                } catch (Throwable ignored) {}
                 byte[] data = payload.toString().getBytes(StandardCharsets.UTF_8);
                 try (OutputStream output = connection.getOutputStream()) {
                     output.write(data);
@@ -1600,6 +1626,7 @@ public class XcreenFirebaseMessagingService extends FirebaseMessagingService {
         SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         Set<String> seen = new HashSet<>(preferences.getStringSet(SEEN, new HashSet<>()));
         if (seen.contains(id)) return;
+        XcreenNotifications.reportFcm(this, "", false, id, "received");
 
         try {
             JSONObject item = new JSONObject();
@@ -1618,7 +1645,9 @@ public class XcreenFirebaseMessagingService extends FirebaseMessagingService {
             item.put("publishedAt", publishedAt);
 
             XcreenNotifications.createChannel(this);
-            if (XcreenNotifications.show(this, item, null)) {
+            boolean shown = XcreenNotifications.show(this, item, null);
+            XcreenNotifications.reportFcm(this, "", false, id + ":" + shown, "shown");
+            if (shown) {
                 seen.add(id);
                 preferences.edit().putStringSet(SEEN, seen).apply();
             }
@@ -1632,10 +1661,10 @@ public class XcreenFirebaseMessagingService extends FirebaseMessagingService {
         try {
             FirebaseMessaging.getInstance().subscribeToTopic("all").addOnCompleteListener(task -> {
                 boolean ok = task.isSuccessful();
-                XcreenNotifications.reportFcm(this, token, ok, ok ? "" : String.valueOf(task.getException()));
+                XcreenNotifications.reportFcm(this, token, ok, ok ? "" : String.valueOf(task.getException()), "newtoken");
             });
         } catch (Throwable error) {
-            XcreenNotifications.reportFcm(this, token, false, String.valueOf(error));
+            XcreenNotifications.reportFcm(this, token, false, String.valueOf(error), "newtoken");
         }
     }
 
@@ -1728,8 +1757,8 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 24", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.5"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 25", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.6"', gradle, count=1)
 
 if not re.search(r'(?m)^\s*(?:apply plugin:\s*["\']com\.google\.gms|id\s+["\']com\.google\.gms)', gradle):
     gradle = gradle.rstrip() + "\napply plugin: 'com.google.gms.google-services'\n"
