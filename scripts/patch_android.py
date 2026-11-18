@@ -172,8 +172,14 @@ import javax.crypto.spec.SecretKeySpec;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginHandle;
 
-public class MainActivity extends BridgeActivity {
+import ee.forgr.capacitor.social.login.GoogleProvider;
+import ee.forgr.capacitor.social.login.ModifiedMainActivityForSocialLoginPlugin;
+import ee.forgr.capacitor.social.login.SocialLoginPlugin;
+
+public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
     public static volatile boolean isVisible = false;
     private volatile boolean updateDownloading = false;
 
@@ -232,6 +238,21 @@ public class MainActivity extends BridgeActivity {
             showOffline();
         }
     }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode >= GoogleProvider.REQUEST_AUTHORIZE_GOOGLE_MIN && requestCode < GoogleProvider.REQUEST_AUTHORIZE_GOOGLE_MAX) {
+            PluginHandle pluginHandle = getBridge() != null ? getBridge().getPlugin("SocialLogin") : null;
+            if (pluginHandle == null) return;
+            Plugin plugin = pluginHandle.getInstance();
+            if (!(plugin instanceof SocialLoginPlugin)) return;
+            ((SocialLoginPlugin) plugin).handleGoogleLoginIntent(requestCode, data);
+        }
+    }
+
+    @Override
+    public void IHaveModifiedTheMainActivityForTheUseWithSocialLoginPlugin() {}
 
     public boolean installApk(String url) {
         if (updateDownloading) return false;
@@ -1211,7 +1232,7 @@ public final class XcreenNotifications {
     private static final String NOW_WORK = "xf_notifications_now";
     private static final String PREFS = "xf_native_notifications";
     private static final String FCM_TOPIC = "all";
-    private static final String APP_VERSION = "1.9.6";
+    private static final String APP_VERSION = "1.9.7";
     private static volatile long lastFcmAttempt = 0L;
 
     private XcreenNotifications() {}
@@ -1757,8 +1778,8 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 25", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.6"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 26", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.7"', gradle, count=1)
 
 if not re.search(r'(?m)^\s*(?:apply plugin:\s*["\']com\.google\.gms|id\s+["\']com\.google\.gms)', gradle):
     gradle = gradle.rstrip() + "\napply plugin: 'com.google.gms.google-services'\n"
