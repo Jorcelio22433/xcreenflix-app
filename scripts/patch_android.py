@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "android/app/src/main/AndroidManifest.xml"
-MAIN_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreenflix/MainActivity.java"
-PLAYER_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreenflix/PlayerActivity.java"
+MAIN_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreeenflix/MainActivity.java"
+PLAYER_ACTIVITY = ROOT / "android/app/src/main/java/com/xcreeenflix/PlayerActivity.java"
 BUILD_GRADLE = ROOT / "android/app/build.gradle"
 ROOT_BUILD_GRADLE = ROOT / "android/build.gradle"
 SETTINGS_GRADLE = ROOT / "android/settings.gradle"
@@ -137,7 +137,7 @@ elif 'android:priority="100"' not in manifest:
 
 MANIFEST.write_text(manifest, encoding="utf-8")
 
-java = '''package com.xcreenflix;
+java = '''package com.xcreeenflix;
 
 import android.Manifest;
 import android.app.DownloadManager;
@@ -609,7 +609,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         if (name.length() > 40) name = name.substring(0, 40);
         if (name.isEmpty()) name = "all";
         long expiry = System.currentTimeMillis() / 1000L + 15 * 60;
-        String payload = "v1|" + expiry + "|" + name + "|com.xcreenflix|fbe5b01fb66869fe253a0f8c88576de0dacc19ca23b967bb286826da930c0a79";
+        String payload = "v1|" + expiry + "|" + name + "|com.xcreeenflix|fbe5b01fb66869fe253a0f8c88576de0dacc19ca23b967bb286826da930c0a79";
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
@@ -679,7 +679,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
 '''
 MAIN_ACTIVITY.write_text(java, encoding="utf-8")
 
-player = '''package com.xcreenflix;
+player = '''package com.xcreeenflix;
 
 import android.app.Activity;
 import android.content.Intent;
@@ -1180,10 +1180,10 @@ public class PlayerActivity extends Activity {
 '''
 PLAYER_ACTIVITY.write_text(player, encoding="utf-8")
 
-NOTIF_HELPER = ROOT / "android/app/src/main/java/com/xcreenflix/XcreenNotifications.java"
-NOTIF_WORKER = ROOT / "android/app/src/main/java/com/xcreenflix/NotificationsWorker.java"
+NOTIF_HELPER = ROOT / "android/app/src/main/java/com/xcreeenflix/XcreenNotifications.java"
+NOTIF_WORKER = ROOT / "android/app/src/main/java/com/xcreeenflix/NotificationsWorker.java"
 
-notif_helper = r"""package com.xcreenflix;
+notif_helper = r"""package com.xcreeenflix;
 
 import android.Manifest;
 import android.app.NotificationChannel;
@@ -1226,13 +1226,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class XcreenNotifications {
     public static final String CHANNEL_ID = "xf_content";
-    public static final String GROUP_ID = "com.xcreenflix.content";
+    public static final String GROUP_ID = "com.xcreeenflix.content";
     public static final String SITE = "https://xcreenflix.vercel.app";
     private static final String PERIODIC_WORK = "xf_notifications_periodic";
     private static final String NOW_WORK = "xf_notifications_now";
     private static final String PREFS = "xf_native_notifications";
     private static final String FCM_TOPIC = "all";
-    private static final String APP_VERSION = "1.9.7";
+    private static final String APP_VERSION = "1.9.8";
     private static volatile long lastFcmAttempt = 0L;
 
     private XcreenNotifications() {}
@@ -1458,7 +1458,7 @@ public final class XcreenNotifications {
 """
 NOTIF_HELPER.write_text(notif_helper, encoding="utf-8")
 
-notif_worker = r"""package com.xcreenflix;
+notif_worker = r"""package com.xcreeenflix;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -1617,8 +1617,8 @@ public class NotificationsWorker extends Worker {
 """
 NOTIF_WORKER.write_text(notif_worker, encoding="utf-8")
 
-FCM_SERVICE = ROOT / "android/app/src/main/java/com/xcreenflix/XcreenFirebaseMessagingService.java"
-fcm_service = r"""package com.xcreenflix;
+FCM_SERVICE = ROOT / "android/app/src/main/java/com/xcreeenflix/XcreenFirebaseMessagingService.java"
+fcm_service = r"""package com.xcreeenflix;
 
 import android.content.SharedPreferences;
 
@@ -1778,8 +1778,8 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 26", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.7"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 27", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.8"', gradle, count=1)
 
 if not re.search(r'(?m)^\s*(?:apply plugin:\s*["\']com\.google\.gms|id\s+["\']com\.google\.gms)', gradle):
     gradle = gradle.rstrip() + "\napply plugin: 'com.google.gms.google-services'\n"
@@ -1826,11 +1826,11 @@ else:
 
 rules = original_rules
 
-if "com.xcreenflix.NotificationsWorker" not in rules:
-    rules += "\n-keep class com.xcreenflix.NotificationsWorker { *; }\n"
+if "com.xcreeenflix.NotificationsWorker" not in rules:
+    rules += "\n-keep class com.xcreeenflix.NotificationsWorker { *; }\n"
 
-if "com.xcreenflix.XcreenFirebaseMessagingService" not in rules:
-    rules += "\n-keep class com.xcreenflix.XcreenFirebaseMessagingService { *; }\n"
+if "com.xcreeenflix.XcreenFirebaseMessagingService" not in rules:
+    rules += "\n-keep class com.xcreeenflix.XcreenFirebaseMessagingService { *; }\n"
 
 if "com.p2pengine" not in rules:
     rules += """
