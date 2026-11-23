@@ -84,6 +84,11 @@ if "android.permission.POST_NOTIFICATIONS" not in manifest:
         1,
     )
 
+if re.search(r'android:allowBackup="[^"]*"', manifest):
+    manifest = re.sub(r'android:allowBackup="[^"]*"', 'android:allowBackup="false"', manifest, count=1)
+elif "<application" in manifest:
+    manifest = manifest.replace("<application", '<application\n        android:allowBackup="false"', 1)
+
 if 'android:usesCleartextTraffic="true"' not in manifest:
     if re.search(r'android:usesCleartextTraffic="[^"]*"', manifest):
         manifest = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', manifest, count=1)
@@ -163,11 +168,6 @@ import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Locale;
-
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
@@ -602,38 +602,10 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         }
     }
 
-    private String appToken(String scope) {
-        String secret = BuildConfig.XF_APP_TOKEN_SECRET;
-        if (secret == null || secret.isEmpty()) return "";
-        String name = scope == null ? "" : scope.toLowerCase(Locale.US).replaceAll("[^a-z0-9_-]", "");
-        if (name.length() > 40) name = name.substring(0, 40);
-        if (name.isEmpty()) name = "all";
-        long expiry = System.currentTimeMillis() / 1000L + 15 * 60;
-        String payload = "v1|" + expiry + "|" + name + "|com.xcreeenflix|fbe5b01fb66869fe253a0f8c88576de0dacc19ca23b967bb286826da930c0a79";
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] raw = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-            StringBuilder hex = new StringBuilder(raw.length * 2);
-            for (byte b : raw) {
-                hex.append(Character.forDigit((b >> 4) & 0xf, 16));
-                hex.append(Character.forDigit(b & 0xf, 16));
-            }
-            return payload + "|" + hex;
-        } catch (Exception error) {
-            return "";
-        }
-    }
-
     public class NativeBridge {
         @JavascriptInterface
         public boolean isPlayerReady() {
             return true;
-        }
-
-        @JavascriptInterface
-        public String getAppToken(String scope) {
-            return MainActivity.this.appToken(scope);
         }
 
         @JavascriptInterface
@@ -689,7 +661,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Base64;
 import android.text.method.ScrollingMovementMethod;
 import android.view.Gravity;
 import android.view.View;
@@ -724,17 +695,12 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
@@ -818,7 +784,7 @@ public class PlayerActivity extends Activity {
                 if (bd != null) for (int i = 0; i < bd.length(); i++) blackDomains.add(bd.optString(i));
             } catch (Throwable ignored) {}
         }
-        if (p2pToken == null || p2pToken.isEmpty()) p2pToken = BuildConfig.P2P_TOKEN;
+        if (p2pToken == null) p2pToken = "";
         if (url == null || url.isEmpty()) {
             finish();
             return;
@@ -827,7 +793,7 @@ public class PlayerActivity extends Activity {
             iframeOrigin = "https://jack01eo.m8ow6pride8nly2qearly.cfd";
         }
         iframeOrigin = iframeOrigin.trim().replaceAll("/+$", "");
-        originalUrl = signPlayUrl(url, rbSession);
+        originalUrl = url;
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -937,34 +903,6 @@ public class PlayerActivity extends Activity {
         startStage(0);
     }
 
-    private String signPlayUrl(String playUrl, String session) {
-        if (playUrl == null || playUrl.isEmpty() || session == null || session.isEmpty()) return playUrl;
-        if (playUrl.contains("/token-")) return playUrl;
-        try {
-            String host = Uri.parse(playUrl).getHost();
-            if (host == null || host.isEmpty()) return playUrl;
-            String token = "/token-" + encodeStreamTokenA(session) + "/";
-            return playUrl.replace("https://" + host, "https://" + host + token);
-        } catch (Throwable ignored) {
-            return playUrl;
-        }
-    }
-
-    private String encodeStreamTokenA(String value) {
-        try {
-            SecretKeySpec key = new SecretKeySpec("a7981cc9eb2f4d19dcfea57b101ecd89".getBytes(StandardCharsets.UTF_8), "AES");
-            IvParameterSpec iv = new IvParameterSpec("8017d3a8f1400d2f".getBytes(StandardCharsets.UTF_8));
-            Cipher cipher = Cipher.getInstance("AES/CTR/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, key, iv);
-            byte[] encrypted = cipher.doFinal(value.getBytes(StandardCharsets.UTF_8));
-            String encoded = Base64.encodeToString(encrypted, Base64.DEFAULT);
-            encoded = encoded.replace("\\n", "").replace("\\r\\n", "").replace("\\r", "");
-            return Uri.encode(encoded) + "a";
-        } catch (Throwable error) {
-            return "";
-        }
-    }
-
     private void startStage(int next) {
         releasePlayer();
         stage = next;
@@ -980,7 +918,7 @@ public class PlayerActivity extends Activity {
                 backupIndex++;
                 String backup = backups.get(backupIndex);
                 setStatus("A tentar alternativa " + (backupIndex + 1) + "/" + backups.size() + "...");
-                play(signPlayUrl(backup, rbSession), false);
+                play(backup, false);
                 return;
             }
             startStage(1);
@@ -1232,7 +1170,7 @@ public final class XcreenNotifications {
     private static final String NOW_WORK = "xf_notifications_now";
     private static final String PREFS = "xf_native_notifications";
     private static final String FCM_TOPIC = "all";
-    private static final String APP_VERSION = "1.9.9";
+    private static final String APP_VERSION = "2.0.0";
     private static volatile long lastFcmAttempt = 0L;
 
     private XcreenNotifications() {}
@@ -1733,11 +1671,8 @@ NOTIF_ICON.write_text("""<?xml version="1.0" encoding="utf-8"?>
 
 gradle = BUILD_GRADLE.read_text(encoding="utf-8")
 
-if "def p2pToken" not in gradle:
-    gradle = 'def p2pToken = System.getenv("P2P_TOKEN") ?: ""\n' + gradle
-
-if "def appTokenSecret" not in gradle:
-    gradle = 'def appTokenSecret = System.getenv("XF_APP_TOKEN_SECRET") ?: ""\n' + gradle
+gradle = re.sub(r'^\s*def (?:p2pToken|appTokenSecret)\s*=.*\n', '', gradle, flags=re.M)
+gradle = re.sub(r'^\s*buildConfigField "String", "(?:P2P_TOKEN|XF_APP_TOKEN_SECRET)".*\n', '', gradle, flags=re.M)
 
 if "buildConfig false" in gradle:
     gradle = gradle.replace("buildConfig false", "buildConfig true", 1)
@@ -1746,22 +1681,6 @@ elif "buildConfig true" not in gradle:
         gradle = re.sub(r'(buildFeatures\s*\{)', r'\1\n        buildConfig true', gradle, count=1)
     else:
         gradle = gradle.replace("android {", "android {\n    buildFeatures { buildConfig true }", 1)
-
-if 'buildConfigField "String", "P2P_TOKEN"' not in gradle:
-    gradle = re.sub(
-        r'(defaultConfig\s*\{)',
-        r'\1\n        buildConfigField "String", "P2P_TOKEN", "\\"${p2pToken}\\""',
-        gradle,
-        count=1,
-    )
-
-if 'buildConfigField "String", "XF_APP_TOKEN_SECRET"' not in gradle:
-    gradle = re.sub(
-        r'(defaultConfig\s*\{)',
-        r'\1\n        buildConfigField "String", "XF_APP_TOKEN_SECRET", "\\"${appTokenSecret}\\""',
-        gradle,
-        count=1,
-    )
 
 deps = '''
     implementation "androidx.media3:media3-exoplayer:1.4.1"
@@ -1795,8 +1714,8 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 28", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "1.9.9"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 29", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "2.0.0"', gradle, count=1)
 
 if not re.search(r'(?m)^\s*(?:apply plugin:\s*["\']com\.google\.gms|id\s+["\']com\.google\.gms)', gradle):
     gradle = gradle.rstrip() + "\napply plugin: 'com.google.gms.google-services'\n"

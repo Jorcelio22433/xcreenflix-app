@@ -63,23 +63,23 @@ jobs:
       - name: Patch deep links and version
         run: python3 scripts/patch_android.py
 
-      - name: Check app token secret
-        env:
-          XF_APP_TOKEN_SECRET: ${{ secrets.XF_APP_TOKEN_SECRET }}
-        run: |
-          if [ -z "$XF_APP_TOKEN_SECRET" ]; then
-            echo "Falta o secret XF_APP_TOKEN_SECRET no repositório (Settings → Secrets and variables → Actions)." >&2
-            exit 1
-          fi
-
       - name: Build release APK
         working-directory: android
-        env:
-          P2P_TOKEN: ${{ secrets.P2P_TOKEN }}
-          XF_APP_TOKEN_SECRET: ${{ secrets.XF_APP_TOKEN_SECRET }}
         run: |
           set -o pipefail
           chmod +x gradlew && ./gradlew assembleRelease --no-daemon 2>&1 | tee ../gradle-build.log
+
+      - name: Scan APK for embedded secrets
+        working-directory: android
+        run: |
+          set -euo pipefail
+          apk=$(ls app/build/outputs/apk/release/*.apk | head -n1)
+          tmp=$(mktemp -d)
+          unzip -q "$apk" 'classes*.dex' -d "$tmp"
+          if grep -a -E '6850c0eb2a2c21b2edf0934c6144b2ac3eee434badbeb190663ffd7ac5ef7255|a7981cc9eb2f4d19dcfea57b101ecd89|8017d3a8f1400d2f|XF_APP_TOKEN_SECRET' "$tmp"/*.dex; then
+            echo "Segredo embutido encontrado no APK." >&2
+            exit 1
+          fi
 
       - name: Publish build diagnostics
         if: failure()
