@@ -1,6 +1,6 @@
 {
   "name": "xcreenflix-app",
-  "version": "1.8.4",
+  "version": "2.1.0",
   "private": true,
   "description": "XcreenFlix Android shell",
   "scripts": {

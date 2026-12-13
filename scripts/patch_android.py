@@ -12,7 +12,7 @@ ROOT_BUILD_GRADLE = ROOT / "android/build.gradle"
 SETTINGS_GRADLE = ROOT / "android/settings.gradle"
 PROGUARD = ROOT / "android/app/proguard-rules.pro"
 
-SITE = "xcreenflix.vercel.app"
+SITE = "xcreenflix-livid.vercel.app"
 SCHEME = "xcreenflix"
 GOOGLE_SERVICES = ROOT / "google-services.json"
 
@@ -192,7 +192,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         XcreenNotifications.subscribeFcm(this);
         requestNotificationPermission();
         CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setCookie("https://xcreenflix.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
+        CookieManager.getInstance().setCookie("https://xcreenflix-livid.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
         CookieManager.getInstance().flush();
         installExternalIntentHandler();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -214,7 +214,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                     String url = webView.getUrl();
                     String path = url != null ? Uri.parse(url).getPath() : null;
                     if (path != null && !"/".equals(path) && !"/index.html".equals(path)) {
-                        webView.loadUrl("https://xcreenflix.vercel.app/index.html?app=1");
+                        webView.loadUrl("https://xcreenflix-livid.vercel.app/index.html?app=1");
                         return;
                     }
                 }
@@ -257,7 +257,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     public boolean installApk(String url) {
         if (updateDownloading) return false;
         Uri parsed = Uri.parse(url == null ? "" : url);
-        if (!"https".equals(parsed.getScheme()) || !"xcreenflix.vercel.app".equals(parsed.getHost())) return false;
+        if (!"https".equals(parsed.getScheme()) || !"xcreenflix-livid.vercel.app".equals(parsed.getHost())) return false;
         String path = parsed.getPath();
         if (path == null || !path.endsWith(".apk")) return false;
 
@@ -547,9 +547,9 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         String direct = intent.getStringExtra("xf_url");
         if (direct != null && !direct.isEmpty()) {
             String target;
-            if (direct.startsWith("/")) target = "https://xcreenflix.vercel.app" + direct;
-            else if (direct.startsWith("https://xcreenflix.vercel.app/")) target = direct;
-            else target = "https://xcreenflix.vercel.app/notificacoes.html";
+            if (direct.startsWith("/")) target = "https://xcreenflix-livid.vercel.app" + direct;
+            else if (direct.startsWith("https://xcreenflix-livid.vercel.app/")) target = direct;
+            else target = "https://xcreenflix-livid.vercel.app/notificacoes.html";
             if (getBridge() != null && getBridge().getWebView() != null) {
                 getBridge().getWebView().loadUrl(target);
             }
@@ -574,7 +574,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                 }
             }
             if (token != null && !token.isEmpty()) {
-                getBridge().getWebView().loadUrl("https://xcreenflix.vercel.app/app-login.html#xf_idtoken=" + Uri.encode(Uri.decode(token)));
+                getBridge().getWebView().loadUrl("https://xcreenflix-livid.vercel.app/app-login.html#xf_idtoken=" + Uri.encode(Uri.decode(token)));
             }
             return;
         }
@@ -582,7 +582,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         if ("xcreenflix".equals(data.getScheme())) {
             String host = data.getHost();
             String path = data.getPath();
-            StringBuilder target = new StringBuilder("https://xcreenflix.vercel.app");
+            StringBuilder target = new StringBuilder("https://xcreenflix-livid.vercel.app");
 
             if (host != null && !host.isEmpty()) target.append("/").append(host);
             if (path != null && !path.isEmpty()) {
@@ -1132,6 +1132,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -1165,12 +1166,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class XcreenNotifications {
     public static final String CHANNEL_ID = "xf_content";
     public static final String GROUP_ID = "com.xcreeenflix.content";
-    public static final String SITE = "https://xcreenflix.vercel.app";
+    public static final String SITE = "https://xcreenflix-livid.vercel.app";
     private static final String PERIODIC_WORK = "xf_notifications_periodic";
     private static final String NOW_WORK = "xf_notifications_now";
     private static final String PREFS = "xf_native_notifications";
     private static final String FCM_TOPIC = "all";
-    private static final String APP_VERSION = "2.0.0";
+    private static final String APP_VERSION = "2.1.0";
     private static volatile long lastFcmAttempt = 0L;
 
     private XcreenNotifications() {}
@@ -1346,6 +1347,7 @@ public final class XcreenNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        Bitmap appIcon = BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_xf)
             .setColor(0xFFE50914)
@@ -1359,6 +1361,8 @@ public final class XcreenNotifications {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setGroup(GROUP_ID)
             .setPriority(urgent ? NotificationCompat.PRIORITY_MAX : NotificationCompat.PRIORITY_HIGH);
+
+        if (appIcon != null) builder.setLargeIcon(appIcon);
 
         if (image != null) {
             builder.setStyle(new NotificationCompat.BigPictureStyle()
@@ -1433,7 +1437,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class NotificationsWorker extends Worker {
-    private static final String API = "https://xcreenflix.vercel.app/api/sources?action=notifications";
+    private static final String API = "https://xcreenflix-livid.vercel.app/api/sources?action=notifications";
     private static final String PREFS = "xf_native_notifications";
     private static final String SEEN = "seen_ids";
     private static final String INITIALIZED = "initialized";
@@ -1665,7 +1669,7 @@ NOTIF_ICON.write_text("""<?xml version="1.0" encoding="utf-8"?>
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32L13.5,4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+        android:pathData="M8,5v14l11,-7z" />
 </vector>
 """, encoding="utf-8")
 
@@ -1714,8 +1718,8 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 29", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "2.0.0"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 30", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "2.1.0"', gradle, count=1)
 
 if not re.search(r'(?m)^\s*(?:apply plugin:\s*["\']com\.google\.gms|id\s+["\']com\.google\.gms)', gradle):
     gradle = gradle.rstrip() + "\napply plugin: 'com.google.gms.google-services'\n"

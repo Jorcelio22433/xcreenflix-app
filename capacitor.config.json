@@ -5,7 +5,7 @@
   "loggingBehavior": "none",
   "backgroundColor": "#000000",
   "server": {
-    "url": "https://xcreenflix.vercel.app/splash.html?appv=2.0.0&fit=off&v=45",
+    "url": "https://xcreenflix-livid.vercel.app/splash.html?appv=2.1.0&fit=off&v=46",
     "errorPath": "offline.html",
     "cleartext": false,
     "androidScheme": "https"
