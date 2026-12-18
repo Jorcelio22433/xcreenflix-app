@@ -90,16 +90,6 @@ if re.search(r'android:allowBackup="[^"]*"', manifest):
 elif "<application" in manifest:
     manifest = manifest.replace("<application", '<application\n        android:allowBackup="false"', 1)
 
-if 'android:debuggable="false"' not in manifest:
-    if re.search(r'android:debuggable="[^"]*"', manifest):
-        manifest = re.sub(r'android:debuggable="[^"]*"', 'android:debuggable="false"', manifest, count=1)
-    else:
-        manifest = manifest.replace(
-            "<application",
-            '<application\n        android:debuggable="false"',
-            1,
-        )
-
 if 'android:usesCleartextTraffic="false"' not in manifest:
     if re.search(r'android:usesCleartextTraffic="[^"]*"', manifest):
         manifest = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="false"', manifest, count=1)
