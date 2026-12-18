@@ -1914,4 +1914,10 @@ if rules != original_rules or not PROGUARD.exists():
     PROGUARD.parent.mkdir(parents=True, exist_ok=True)
     PROGUARD.write_text(rules, encoding="utf-8")
 
+MIRROR = 'maven { url "https://maven-central.storage-download.googleapis.com/maven2" }'
+for gradle_path in (ROOT / "android").rglob("*.gradle"):
+    gradle_text = gradle_path.read_text(encoding="utf-8")
+    if "mavenCentral()" in gradle_text:
+        gradle_path.write_text(gradle_text.replace("mavenCentral()", MIRROR), encoding="utf-8")
+
 print("patched manifest, MainActivity, PlayerActivity and build.gradle")
