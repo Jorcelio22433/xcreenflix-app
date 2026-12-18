@@ -5,10 +5,13 @@
   "loggingBehavior": "none",
   "backgroundColor": "#000000",
   "server": {
-    "url": "https://xcreenflix-livid.vercel.app/splash.html?appv=2.1.0&fit=off&v=46",
+    "url": "https://xcreen-flix.vercel.app/splash.html?appv=2.3.0&fit=off&v=47",
     "errorPath": "offline.html",
     "cleartext": false,
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "allowNavigation": [
+      "xcreen-flix.vercel.app"
+    ]
   },
   "android": {
     "allowMixedContent": false,

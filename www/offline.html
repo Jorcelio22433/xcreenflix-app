@@ -1,83 +1,79 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0c"><title>Sem conexão · XcreenFlix</title>
+<meta name="theme-color" content="#141417"><title>Sem conexão · XcreenFlix</title>
+<script>try{var __t=localStorage.getItem("xf-theme");if(__t==="light"||__t==="dark")document.documentElement.setAttribute("data-theme",__t)}catch(e){}</script>
 <style>
-:root{color-scheme:dark;--gold:#f4b43e;--gold-rgb:244 180 62;--bg:#0b0b0c}
+:root{color-scheme:dark;--bg:#141417;--s1:#1d1d21;--s2:#26262b;--line:#ffffff1a;--text:#f5f5f7;--mut:#a3a3ab;--gold:#f4b43e;--gold2:#ffd27a;--gold-rgb:244 180 62;--ink:#16120a;--ok:#3ddc97;--bad:#ff6b6b;--tg:#2aabee;--shadow:0 30px 60px -24px #000000f2,0 12px 22px -8px #000000b3}
+:root[data-theme=light]{color-scheme:light;--bg:#f3f3f2;--s1:#ffffff;--s2:#ececea;--line:#0f172a1a;--text:#16161a;--mut:#62626b;--shadow:0 30px 56px -26px #0f172a59,0 10px 20px -8px #0f172a29}
+@media(prefers-color-scheme:light){:root:not([data-theme]){color-scheme:light;--bg:#f3f3f2;--s1:#ffffff;--s2:#ececea;--line:#0f172a1a;--text:#16161a;--mut:#62626b;--shadow:0 30px 56px -26px #0f172a59,0 10px 20px -8px #0f172a29}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom,0px));background:var(--bg);color:#f5f5f7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;overflow:hidden;position:relative}
-/* luzes de fundo */
-.glow{position:fixed;border-radius:50%;filter:blur(70px);opacity:.5;pointer-events:none;will-change:transform}
-.glow.a{width:320px;height:320px;left:-90px;top:-80px;background:rgb(var(--gold-rgb)/.28);animation:drift 14s ease-in-out infinite alternate}
-.glow.b{width:280px;height:280px;right:-90px;bottom:-60px;background:#3b6bff30;animation:drift 17s ease-in-out infinite alternate-reverse}
-@keyframes drift{to{transform:translate3d(40px,60px,0) scale(1.15)}}
-/* pôsteres flutuando ao fundo */
-.film{position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.film i{position:absolute;width:74px;height:110px;border-radius:12px;border:1px solid #ffffff12;background:linear-gradient(160deg,#ffffff0d,#ffffff03);animation:float 9s ease-in-out infinite;opacity:.55}
-.film i:nth-child(1){left:7%;top:16%;transform:rotate(-12deg);animation-delay:-1s}
-.film i:nth-child(2){right:8%;top:11%;transform:rotate(9deg);animation-delay:-4s;width:62px;height:92px}
-.film i:nth-child(3){left:12%;bottom:12%;transform:rotate(8deg);animation-delay:-6s;width:58px;height:86px}
-.film i:nth-child(4){right:10%;bottom:16%;transform:rotate(-8deg);animation-delay:-2.5s}
-@keyframes float{50%{translate:0 -16px}}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;position:relative}
+/* fundo discreto */
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(60% 42% at 50% 0%,rgb(var(--gold-rgb)/.14),transparent 70%),radial-gradient(50% 36% at 50% 100%,rgb(var(--gold-rgb)/.06),transparent 70%)}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent 75%);mask-image:radial-gradient(70% 60% at 50% 40%,#000,transparent 75%)}
 /* cartão */
-.card{position:relative;z-index:2;width:100%;max-width:360px;animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
-@keyframes rise{from{opacity:0;transform:translateY(22px)}}
-.logo{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:21px;letter-spacing:.01em;animation:rise .6s .05s both}
-.logo i{display:block;border-left:15px solid var(--gold);border-top:9px solid transparent;border-bottom:9px solid transparent;animation:nudge 2.4s ease-in-out infinite}
+.card{position:relative;z-index:2;width:100%;max-width:392px;padding:26px 22px 22px;text-align:center;border-radius:28px;border:1px solid var(--line);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--text) 5%,var(--s1)),var(--s1));box-shadow:var(--shadow),inset 0 1px 0 #ffffff14;animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+.card:before{content:"";position:absolute;left:22px;right:22px;top:0;height:2px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:.9}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.logo{display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:17px;letter-spacing:.04em}
+.logo i{display:block;border-left:13px solid var(--gold);border-top:8px solid transparent;border-bottom:8px solid transparent}
 .logo b{color:var(--gold)}
-@keyframes nudge{50%{transform:translateX(3px)}}
-/* ícone sem wifi */
-.ico{position:relative;width:148px;height:148px;margin:30px auto 8px;display:grid;place-items:center;animation:rise .7s .12s both}
-.ring{position:absolute;inset:0;border-radius:50%;border:2px solid rgb(var(--gold-rgb)/.5);animation:ping 2.6s cubic-bezier(.2,.6,.3,1) infinite}
-.ring.r2{animation-delay:1.3s}
-@keyframes ping{from{transform:scale(.55);opacity:.9}to{transform:scale(1.25);opacity:0}}
-.disc{position:relative;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 25%,#2a2a30,#17171a 70%);border:1px solid #ffffff1c;box-shadow:0 18px 40px -14px #000,inset 0 1px 0 #ffffff18;animation:bob 4s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-6px)}}
-svg{width:84px;height:84px;overflow:visible}
-.arc{fill:none;stroke:var(--gold);stroke-width:6;stroke-linecap:round;opacity:.25;animation:wifi 2.2s ease-in-out infinite}
+/* ícone de estado */
+.ico{position:relative;width:104px;height:104px;margin:26px auto 4px;display:grid;place-items:center}
+.ring{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgb(var(--gold-rgb)/.45);animation:ping 3s cubic-bezier(.2,.6,.3,1) infinite}
+.ring.r2{animation-delay:1.5s}
+@keyframes ping{from{transform:scale(.6);opacity:.8}to{transform:scale(1.2);opacity:0}}
+.disc{position:relative;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,var(--s2),var(--s1));border:1px solid var(--line);box-shadow:0 16px 28px -12px #000000d9,0 4px 8px -2px #00000066,inset 0 1px 0 #ffffff1f;transition:border-color .3s}
+svg.wf{width:46px;height:46px;overflow:visible}
+.arc{fill:none;stroke:var(--gold);stroke-width:6;stroke-linecap:round;opacity:.3;animation:wifi 2.4s ease-in-out infinite}
 .arc.a1{animation-delay:0s}.arc.a2{animation-delay:.25s}.arc.a3{animation-delay:.5s}
-@keyframes wifi{0%,100%{opacity:.18}40%{opacity:1}}
-.dot{fill:var(--gold);transform-origin:60px 86px;animation:dot 2.2s ease-in-out infinite}
-@keyframes dot{50%{transform:scale(1.35)}}
-.slash-bg{stroke:#17171a;stroke-width:13;stroke-linecap:round}
-.slash{stroke:#ff5d5d;stroke-width:6;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:draw .7s .6s cubic-bezier(.5,0,.2,1) forwards}
-.slash-bg{stroke-dasharray:100;stroke-dashoffset:100;animation:draw .7s .6s cubic-bezier(.5,0,.2,1) forwards}
+@keyframes wifi{0%,100%{opacity:.2}40%{opacity:1}}
+.dot{fill:var(--gold)}
+.slash-bg{stroke:var(--s1);stroke-width:13;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:draw .6s .5s cubic-bezier(.5,0,.2,1) forwards}
+.slash{stroke:var(--bad);stroke-width:6;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:draw .6s .5s cubic-bezier(.5,0,.2,1) forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
-h1{margin:18px 0 8px;font-size:24px;letter-spacing:-.01em;animation:rise .7s .2s both}
-p{margin:0 auto 22px;color:#a3a3ab;line-height:1.55;font-size:15px;max-width:300px;animation:rise .7s .28s both}
-/* status */
-.pill{display:inline-flex;align-items:center;gap:8px;margin-bottom:20px;padding:7px 14px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff14;font-size:12.5px;font-weight:600;color:#c9c9d0;animation:rise .7s .34s both}
-.pill u{width:8px;height:8px;border-radius:50%;background:#ff5d5d;animation:blink 1.4s ease-in-out infinite}
-@keyframes blink{50%{opacity:.25;transform:scale(.7)}}
-/* botão */
-.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:210px;border:0;border-radius:999px;padding:15px 30px;background:var(--gold);color:#16120a;font:800 15px system-ui,sans-serif;cursor:pointer;box-shadow:0 12px 26px -8px rgb(var(--gold-rgb)/.55);transition:transform .15s;animation:rise .7s .4s both}
-.btn:active{transform:scale(.95)}
-.btn:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 35%,#ffffffa0 50%,transparent 65%);transform:translateX(-130%);animation:sweep 3.4s 1s ease-in-out infinite}
-@keyframes sweep{0%,55%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
-.spin{display:none;width:16px;height:16px;border-radius:50%;border:2.5px solid #16120a40;border-top-color:#16120a;animation:rot .7s linear infinite}
+h1{margin:16px 0 8px;font-size:23px;line-height:1.2;letter-spacing:-.015em}
+p.lead{margin:0 auto 18px;max-width:300px;color:var(--mut);line-height:1.55;font-size:14.5px}
+/* estado da conexão */
+.status{display:inline-flex;align-items:center;gap:9px;margin-bottom:18px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--text) 5%,transparent);font-size:12.5px;font-weight:600;color:var(--mut);box-shadow:0 8px 16px -8px #000000a6,inset 0 1px 0 #ffffff10}
+.status u{width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 3px #ff6b6b26;animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+/* botões */
+.btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border:0;border-radius:16px;text-decoration:none;cursor:pointer;font:800 15px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.01em;transition:transform .15s,box-shadow .2s,filter .2s}
+.btn svg{width:19px;height:19px;flex:none}
+.btn:active{transform:translateY(2px) scale(.98)}
+.btn.primary{color:var(--ink);background:linear-gradient(180deg,var(--gold2),var(--gold));box-shadow:0 16px 26px -12px rgb(var(--gold-rgb)/.8),0 6px 12px -4px #000000a6,inset 0 1px 0 #ffffff73,inset 0 -3px 0 #0000002e}
+.btn.primary:after{content:"";position:absolute;top:0;bottom:0;left:0;width:46%;background:linear-gradient(100deg,transparent,#ffffff59,transparent);transform:translateX(-130%);animation:sweep 3.8s 1s ease-in-out infinite}
+@keyframes sweep{0%,55%{transform:translateX(-130%)}100%{transform:translateX(330%)}}
+.spin{display:none;width:16px;height:16px;border-radius:50%;border:2.5px solid #16120a40;border-top-color:var(--ink);animation:rot .7s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
-.checking .spin{display:block}.checking .btn:after{display:none}
-.tip{margin-top:22px;font-size:12.5px;color:#7d7d86;animation:rise .7s .5s both}
-.msg{min-height:18px;margin-top:12px;font-size:13px;color:#ff8a8a;opacity:0;transition:opacity .3s}.msg.on{opacity:1}
-/* voltou */
-.ok .disc{border-color:#3ddc9755}
+.checking .spin{display:block}.checking .btn.primary:after{display:none}
+.msg{min-height:18px;margin-top:10px;font-size:13px;color:var(--bad);opacity:0;transition:opacity .3s}.msg.on{opacity:1}
+/* divisor + comunidade */
+.sep{display:flex;align-items:center;gap:12px;margin:8px 0 14px;color:var(--mut);font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}
+.sep:before,.sep:after{content:"";flex:1;height:1px;background:var(--line)}
+.btn.tg{color:#fff;background:linear-gradient(180deg,#38b6f3,var(--tg) 55%,#1d93d2);box-shadow:0 16px 26px -12px #2aabeecc,0 6px 12px -4px #000000a6,inset 0 1px 0 #ffffff59,inset 0 -3px 0 #00000026}
+.btn.tg:hover{filter:brightness(1.05)}
+.tip{margin:16px 0 0;font-size:12.5px;line-height:1.5;color:var(--mut)}
+/* conexão de volta */
+.ok .disc{border-color:#3ddc9766}
 .ok .ring{border-color:#3ddc9780}
-.ok .arc{stroke:#3ddc97;opacity:1;animation:none}.ok .dot{fill:#3ddc97}
+.ok .arc{stroke:var(--ok);opacity:1;animation:none}.ok .dot{fill:var(--ok)}
 .ok .slash,.ok .slash-bg{animation:undraw .35s forwards}
 @keyframes undraw{from{stroke-dashoffset:0}to{stroke-dashoffset:100}}
-.ok .pill u{background:#3ddc97;animation:none}
-.ok .btn{background:#3ddc97;box-shadow:0 12px 26px -8px #3ddc9780}
+.ok .status u{background:var(--ok);box-shadow:0 0 0 3px #3ddc9726;animation:none}
+.ok .btn.primary{background:linear-gradient(180deg,#5ee8ad,var(--ok));box-shadow:0 16px 26px -12px #3ddc97b3,0 6px 12px -4px #000000a6,inset 0 1px 0 #ffffff66,inset 0 -3px 0 #0000002e}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
 </style></head>
 <body>
-<div class="glow a"></div><div class="glow b"></div>
-<div class="film" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <main class="card" id="card">
   <div class="logo"><i></i><span>XCREEN<b>FLIX</b></span></div>
   <div class="ico" aria-hidden="true">
     <span class="ring"></span><span class="ring r2"></span>
     <div class="disc">
-      <svg viewBox="0 0 120 120">
+      <svg class="wf" viewBox="0 0 120 120">
         <path class="arc a3" d="M22 46a54 54 0 0 1 76 0"/>
         <path class="arc a2" d="M34 58a37 37 0 0 1 52 0"/>
         <path class="arc a1" d="M46 70a20 20 0 0 1 28 0"/>
@@ -87,12 +83,17 @@ p{margin:0 auto 22px;color:#a3a3ab;line-height:1.55;font-size:15px;max-width:300
       </svg>
     </div>
   </div>
-  <h1 id="t">Você está sem conexão</h1>
-  <p id="d">Não conseguimos falar com o servidor. Confira o Wi-Fi ou os dados móveis e tente de novo.</p>
-  <div class="pill"><u></u><span id="s">Procurando conexão…</span></div><br>
-  <button class="btn" id="b" type="button"><span class="spin"></span><span id="bt">Tentar de novo</span></button>
-  <div class="msg" id="m" role="status">Ainda sem conexão. Tente de novo em instantes.</div>
-  <div class="tip">Assim que a internet voltar, a gente reabre sozinho.</div>
+  <h1 id="t">Sem conexão com a internet</h1>
+  <p class="lead" id="d">Não foi possível acessar o servidor. Verifique o Wi-Fi ou os dados móveis e tente novamente.</p>
+  <div class="status" role="status" aria-live="polite"><u></u><span id="s">Verificando a conexão…</span></div>
+  <button class="btn primary" id="b" type="button"><span class="spin"></span><span id="bt">Tentar novamente</span></button>
+  <div class="msg" id="m" role="status">Ainda sem conexão. Tente novamente em instantes.</div>
+  <div class="sep">Comunidade</div>
+  <a class="btn tg" id="tg" href="https://t.me/+n4pWgnSYpfI0NDhk" target="_blank" rel="noopener noreferrer">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 3.4 2.7 10.7c-1.3.5-1.3 1.3-.2 1.6l4.8 1.5 1.9 5.8c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8L22.9 5c.3-1.3-.5-1.9-1.3-1.6zM9 13.4l9.1-5.7c.4-.3.8-.1.5.2l-7.5 6.8-.3 3.1L9 13.4z"/></svg>
+    <span>Entrar no canal do Telegram</span>
+  </a>
+  <p class="tip">Reabrimos o app automaticamente assim que a conexão voltar.</p>
 </main>
 <script>
 (function(){
@@ -102,19 +103,19 @@ p{margin:0 auto 22px;color:#a3a3ab;line-height:1.55;font-size:15px;max-width:300
   function ok(){
     if(back)return;back=true;
     card.className='card ok';
-    t.textContent='Conexão de volta!';d.textContent='Abrindo o XcreenFlix…';s.textContent='Online';bt.textContent='Abrindo…';
-    setTimeout(function(){location.replace('https://xcreenflix.vercel.app');},900);
+    t.textContent='Conexão restabelecida';d.textContent='Abrindo o XcreenFlix…';s.textContent='Online';bt.textContent='Abrindo…';
+    setTimeout(function(){location.reload();},900);
   }
   function check(manual){
     if(busy||back)return;busy=true;
     if(manual){card.classList.add('checking');bt.textContent='Verificando…';m.classList.remove('on');}
     var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){ctl&&ctl.abort();},5000);
-    fetch('https://xcreenflix.vercel.app/?_='+Date.now(),{mode:'no-cors',cache:'no-store',signal:ctl&&ctl.signal})
+    fetch('/manifest.webmanifest?_='+Date.now(),{cache:'no-store',signal:ctl&&ctl.signal})
       .then(function(r){clearTimeout(to);busy=false;if(r&&r.ok)ok();else fail(manual);})
       .catch(function(){clearTimeout(to);busy=false;fail(manual);});
   }
   function fail(manual){
-    card.classList.remove('checking');bt.textContent='Tentar de novo';
+    card.classList.remove('checking');bt.textContent='Tentar novamente';
     if(manual){m.classList.add('on');if(navigator.vibrate)try{navigator.vibrate(40)}catch(e){}}
   }
   b.addEventListener('click',function(){check(true);});

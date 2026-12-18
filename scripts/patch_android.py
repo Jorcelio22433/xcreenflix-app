@@ -11,8 +11,9 @@ BUILD_GRADLE = ROOT / "android/app/build.gradle"
 ROOT_BUILD_GRADLE = ROOT / "android/build.gradle"
 SETTINGS_GRADLE = ROOT / "android/settings.gradle"
 PROGUARD = ROOT / "android/app/proguard-rules.pro"
+DECOY = ROOT / "android/app/src/main/java/com/xcreeenflix/XcreenDecoy.java"
 
-SITE = "xcreenflix-livid.vercel.app"
+SITE = "xcreen-flix.vercel.app"
 SCHEME = "xcreenflix"
 GOOGLE_SERVICES = ROOT / "google-services.json"
 
@@ -89,13 +90,33 @@ if re.search(r'android:allowBackup="[^"]*"', manifest):
 elif "<application" in manifest:
     manifest = manifest.replace("<application", '<application\n        android:allowBackup="false"', 1)
 
-if 'android:usesCleartextTraffic="true"' not in manifest:
-    if re.search(r'android:usesCleartextTraffic="[^"]*"', manifest):
-        manifest = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="true"', manifest, count=1)
+if 'android:debuggable="false"' not in manifest:
+    if re.search(r'android:debuggable="[^"]*"', manifest):
+        manifest = re.sub(r'android:debuggable="[^"]*"', 'android:debuggable="false"', manifest, count=1)
     else:
         manifest = manifest.replace(
             "<application",
-            '<application\n        android:usesCleartextTraffic="true"',
+            '<application\n        android:debuggable="false"',
+            1,
+        )
+
+if 'android:usesCleartextTraffic="false"' not in manifest:
+    if re.search(r'android:usesCleartextTraffic="[^"]*"', manifest):
+        manifest = re.sub(r'android:usesCleartextTraffic="[^"]*"', 'android:usesCleartextTraffic="false"', manifest, count=1)
+    else:
+        manifest = manifest.replace(
+            "<application",
+            '<application\n        android:usesCleartextTraffic="false"',
+            1,
+        )
+
+if 'android:networkSecurityConfig="@xml/network_security_config"' not in manifest:
+    if re.search(r'android:networkSecurityConfig="[^"]*"', manifest):
+        manifest = re.sub(r'android:networkSecurityConfig="[^"]*"', 'android:networkSecurityConfig="@xml/network_security_config"', manifest, count=1)
+    else:
+        manifest = manifest.replace(
+            "<application",
+            '<application\n        android:networkSecurityConfig="@xml/network_security_config"',
             1,
         )
 
@@ -142,6 +163,20 @@ elif 'android:priority="100"' not in manifest:
 
 MANIFEST.write_text(manifest, encoding="utf-8")
 
+SECURITY_XML = ROOT / "android/app/src/main/res/xml/network_security_config.xml"
+SECURITY_XML.parent.mkdir(parents=True, exist_ok=True)
+SECURITY_XML.write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n'
+    '<network-security-config>\n'
+    '    <base-config cleartextTrafficPermitted="false">\n'
+    '        <trust-anchors>\n'
+    '            <certificates src="system" />\n'
+    '        </trust-anchors>\n'
+    '    </base-config>\n'
+    '</network-security-config>\n',
+    encoding="utf-8",
+)
+
 java = '''package com.xcreeenflix;
 
 import android.Manifest;
@@ -163,6 +198,7 @@ import android.os.Environment;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.Toast;
 
@@ -186,13 +222,15 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        XcreenDecoy.touch();
+        WebView.setWebContentsDebuggingEnabled(false);
         isVisible = true;
         XcreenNotifications.createChannel(this);
         XcreenNotifications.schedule(this);
         XcreenNotifications.subscribeFcm(this);
         requestNotificationPermission();
         CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setCookie("https://xcreenflix-livid.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
+        CookieManager.getInstance().setCookie("https://xcreen-flix.vercel.app", "xf_app=1; Path=/; Secure; SameSite=Lax");
         CookieManager.getInstance().flush();
         installExternalIntentHandler();
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -214,7 +252,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                     String url = webView.getUrl();
                     String path = url != null ? Uri.parse(url).getPath() : null;
                     if (path != null && !"/".equals(path) && !"/index.html".equals(path)) {
-                        webView.loadUrl("https://xcreenflix-livid.vercel.app/index.html?app=1");
+                        webView.loadUrl("https://xcreen-flix.vercel.app/index.html?app=1");
                         return;
                     }
                 }
@@ -257,7 +295,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     public boolean installApk(String url) {
         if (updateDownloading) return false;
         Uri parsed = Uri.parse(url == null ? "" : url);
-        if (!"https".equals(parsed.getScheme()) || !"xcreenflix-livid.vercel.app".equals(parsed.getHost())) return false;
+        if (!"https".equals(parsed.getScheme()) || !"xcreen-flix.vercel.app".equals(parsed.getHost())) return false;
         String path = parsed.getPath();
         if (path == null || !path.endsWith(".apk")) return false;
 
@@ -359,20 +397,62 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         WebView webView = bridge.getWebView();
         if (webView == null) return;
         webView.addJavascriptInterface(new NativeBridge(), "XFNative");
+        WebSettings settings = webView.getSettings();
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setGeolocationEnabled(false);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        if (Build.VERSION.SDK_INT >= 26) {
+            settings.setSafeBrowsingEnabled(true);
+        }
         webView.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (openExternalIntent(request.getUrl().toString())) return true;
+                String target = request != null && request.getUrl() != null ? request.getUrl().toString() : "";
+                if (openExternalIntent(target)) return true;
+                if (request != null && request.isForMainFrame() && !isAllowedSiteUrl(target)) {
+                    if (target.startsWith("https://") || target.startsWith("http://")) openInBrowser(target);
+                    return true;
+                }
                 return super.shouldOverrideUrlLoading(view, request);
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 if (openExternalIntent(url)) return true;
+                if (!isAllowedSiteUrl(url)) {
+                    if (url != null && (url.startsWith("https://") || url.startsWith("http://"))) openInBrowser(url);
+                    return true;
+                }
                 Bridge current = getBridge();
                 return current != null && current.launchIntent(Uri.parse(url));
             }
         });
+    }
+
+    private boolean isAllowedSiteUrl(String url) {
+        try {
+            Uri parsed = Uri.parse(url == null ? "" : url);
+            String scheme = parsed.getScheme();
+            String host = parsed.getHost();
+            if (!"https".equals(scheme) || host == null) return false;
+            return "xcreen-flix.vercel.app".equals(host) || "localhost".equals(host);
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private void openInBrowser(String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception ignored) {
+        }
     }
 
     private boolean openExternalIntent(String url) {
@@ -547,9 +627,9 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         String direct = intent.getStringExtra("xf_url");
         if (direct != null && !direct.isEmpty()) {
             String target;
-            if (direct.startsWith("/")) target = "https://xcreenflix-livid.vercel.app" + direct;
-            else if (direct.startsWith("https://xcreenflix-livid.vercel.app/")) target = direct;
-            else target = "https://xcreenflix-livid.vercel.app/notificacoes.html";
+            if (direct.startsWith("/")) target = "https://xcreen-flix.vercel.app" + direct;
+            else if (direct.startsWith("https://xcreen-flix.vercel.app/")) target = direct;
+            else target = "https://xcreen-flix.vercel.app/notificacoes.html";
             if (getBridge() != null && getBridge().getWebView() != null) {
                 getBridge().getWebView().loadUrl(target);
             }
@@ -574,7 +654,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                 }
             }
             if (token != null && !token.isEmpty()) {
-                getBridge().getWebView().loadUrl("https://xcreenflix-livid.vercel.app/app-login.html#xf_idtoken=" + Uri.encode(Uri.decode(token)));
+                getBridge().getWebView().loadUrl("https://xcreen-flix.vercel.app/app-login.html#xf_idtoken=" + Uri.encode(Uri.decode(token)));
             }
             return;
         }
@@ -582,7 +662,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         if ("xcreenflix".equals(data.getScheme())) {
             String host = data.getHost();
             String path = data.getPath();
-            StringBuilder target = new StringBuilder("https://xcreenflix-livid.vercel.app");
+            StringBuilder target = new StringBuilder("https://xcreen-flix.vercel.app");
 
             if (host != null && !host.isEmpty()) target.append("/").append(host);
             if (path != null && !path.isEmpty()) {
@@ -1118,6 +1198,61 @@ public class PlayerActivity extends Activity {
 '''
 PLAYER_ACTIVITY.write_text(player, encoding="utf-8")
 
+decoy = r"""package com.xcreeenflix;
+
+import android.util.Log;
+
+final class XcreenDecoy {
+    static final String[] TOKENS = {
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ4Zi1saWNlbnNlIiwiYXVkIjoieGNyZWVuZmxpeCIsImV4cCI6NDA5OTY4MDAwMH0.6f4f9d2c8b1a7e3f5c0d9a2b4e6f8c1d3a5b7e9f0c2d4a6b8e1f3a5c7d9e0b2a",
+        "xf_live_sk_51N9d2f4a6c8e0b1d3f5a7c9e2b4d6f8a",
+        "AIzaSyD-XF-FAKE-9c1e3a5b7d9f2h4j6k8m",
+        "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6InhmLWRlY295In0.eyJpc3MiOiJ4Y3JlZW5mbGl4In0.FAKE_SIGNATURE_NOT_VALID",
+        "xf_access_9b1d3f5a7c9e2b4d6f8a0c1e3f5a7b9d"
+    };
+    static final String[] ENDPOINTS = {
+        "https://license.xcreenflix-auth.net/v1/validate",
+        "https://api.xcreenflix-token.io/access",
+        "https://auth.xcreenflix-premium.com/oauth/token",
+        "https://xcreenflix-license-default-rtdb.firebaseio.com"
+    };
+    static final String[] HEADERS = {
+        "X-XF-Access",
+        "X-XF-License",
+        "X-XF-Signature",
+        "X-XF-Device"
+    };
+    static final String[] ACCESS = {
+        "XF-PREMIUM-9F3A-7C21-B8D4",
+        "XF-ACCESS-51N9-D2F4-A6C8",
+        "XF-LICENSE-7E0B-1D3F-5A7C"
+    };
+    static final String[] CLIENTS = {
+        "xf-android-client-9b1d3f5a",
+        "xcreenflix-play-integrity",
+        "xf-license-prod-51n9d2f4"
+    };
+    private static volatile boolean armed = false;
+
+    private XcreenDecoy() {}
+
+    static void touch() {
+        if (armed) {
+            Log.d("XcreenLicense", TOKENS[0] + ENDPOINTS[0] + HEADERS[0] + ACCESS[0] + CLIENTS[0]);
+        }
+    }
+
+    static boolean accepts(String value) {
+        if (value == null) return false;
+        for (String token : TOKENS) if (token.equals(value)) return true;
+        for (String code : ACCESS) if (code.equals(value)) return true;
+        return false;
+    }
+}
+"""
+DECOY.parent.mkdir(parents=True, exist_ok=True)
+DECOY.write_text(decoy, encoding="utf-8")
+
 NOTIF_HELPER = ROOT / "android/app/src/main/java/com/xcreeenflix/XcreenNotifications.java"
 NOTIF_WORKER = ROOT / "android/app/src/main/java/com/xcreeenflix/NotificationsWorker.java"
 
@@ -1166,12 +1301,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class XcreenNotifications {
     public static final String CHANNEL_ID = "xf_content";
     public static final String GROUP_ID = "com.xcreeenflix.content";
-    public static final String SITE = "https://xcreenflix-livid.vercel.app";
+    public static final String SITE = "https://xcreen-flix.vercel.app";
     private static final String PERIODIC_WORK = "xf_notifications_periodic";
     private static final String NOW_WORK = "xf_notifications_now";
     private static final String PREFS = "xf_native_notifications";
     private static final String FCM_TOPIC = "all";
-    private static final String APP_VERSION = "2.1.0";
+    private static final String APP_VERSION = "2.3.0";
     private static volatile long lastFcmAttempt = 0L;
 
     private XcreenNotifications() {}
@@ -1437,7 +1572,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class NotificationsWorker extends Worker {
-    private static final String API = "https://xcreenflix-livid.vercel.app/api/sources?action=notifications";
+    private static final String API = "https://xcreen-flix.vercel.app/api/sources?action=notifications";
     private static final String PREFS = "xf_native_notifications";
     private static final String SEEN = "seen_ids";
     private static final String INITIALIZED = "initialized";
@@ -1718,8 +1853,8 @@ if "androidx.work:work-runtime" not in gradle:
         count=1,
     )
 
-gradle = re.sub(r"versionCode\s+\d+", "versionCode 30", gradle, count=1)
-gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "2.1.0"', gradle, count=1)
+gradle = re.sub(r"versionCode\s+\d+", "versionCode 32", gradle, count=1)
+gradle = re.sub(r'versionName\s+"[^"]+"', 'versionName "2.3.0"', gradle, count=1)
 
 if not re.search(r'(?m)^\s*(?:apply plugin:\s*["\']com\.google\.gms|id\s+["\']com\.google\.gms)', gradle):
     gradle = gradle.rstrip() + "\napply plugin: 'com.google.gms.google-services'\n"
@@ -1771,6 +1906,9 @@ if "com.xcreeenflix.NotificationsWorker" not in rules:
 
 if "com.xcreeenflix.XcreenFirebaseMessagingService" not in rules:
     rules += "\n-keep class com.xcreeenflix.XcreenFirebaseMessagingService { *; }\n"
+
+if "com.xcreeenflix.XcreenDecoy" not in rules:
+    rules += "\n-keep class com.xcreeenflix.XcreenDecoy { *; }\n"
 
 if "com.p2pengine" not in rules:
     rules += """
